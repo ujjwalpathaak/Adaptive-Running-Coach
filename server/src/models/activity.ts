@@ -1,63 +1,159 @@
+import { getDatabasePool } from '../helpers/database.js';
+
+export type ActivitySource = 'garmin' | 'manual';
+
 export interface Activity {
   id: string;
+  athleteId: string;
+  planSessionId: string | null;
+  source: ActivitySource;
+  externalActivityId: string | null;
   name: string;
-  sport: 'running';
+  activityType: string;
+  startTime: string;
   distanceKm: number;
   durationSec: number;
-  avgPaceSecPerKm: number;
-  avgHr: number;
-  startTime: string;
+  avgPaceSecPerKm: number | null;
+  avgHr: number | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export const activities: Activity[] = [
-  {
-    id: 'act-1',
-    name: 'Easy Morning Loop',
-    sport: 'running',
-    distanceKm: 8.2,
-    durationSec: 2760,
-    avgPaceSecPerKm: 337,
-    avgHr: 138,
-    startTime: '2026-11-06T06:15:00+05:30',
-  },
-  {
-    id: 'act-2',
-    name: 'Tempo Intervals',
-    sport: 'running',
-    distanceKm: 10.5,
-    durationSec: 3180,
-    avgPaceSecPerKm: 303,
-    avgHr: 162,
-    startTime: '2026-11-04T17:40:00+05:30',
-  },
-  {
-    id: 'act-3',
-    name: 'Long Run — Ridge Trail',
-    sport: 'running',
-    distanceKm: 18.4,
-    durationSec: 6480,
-    avgPaceSecPerKm: 352,
-    avgHr: 145,
-    startTime: '2026-11-02T06:00:00+05:30',
-  },
-  {
-    id: 'act-4',
-    name: 'Recovery Shakeout',
-    sport: 'running',
-    distanceKm: 5.1,
-    durationSec: 1860,
-    avgPaceSecPerKm: 365,
-    avgHr: 128,
-    startTime: '2026-11-01T07:20:00+05:30',
-  },
-  {
-    id: 'act-5',
-    name: 'Hill Repeats',
-    sport: 'running',
-    distanceKm: 9.3,
-    durationSec: 3120,
-    avgPaceSecPerKm: 335,
-    avgHr: 158,
-    startTime: '2026-10-30T18:05:00+05:30',
-  },
-];
+export type CreateActivityInput = Omit<Activity, 'id' | 'createdAt' | 'updatedAt'>;
+export type UpdateActivityInput = Omit<Activity, 'id' | 'createdAt' | 'updatedAt'>;
+
+interface ActivityRow extends Omit<
+  Activity,
+  'startTime' | 'distanceKm' | 'avgPaceSecPerKm' | 'avgHr' | 'createdAt' | 'updatedAt'
+> {
+  startTime: Date;
+  distanceKm: string;
+  durationSec: number;
+  avgPaceSecPerKm: string | null;
+  avgHr: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+const ACTIVITY_COLUMNS = `
+  id,
+  athlete_id AS "athleteId",
+  plan_session_id AS "planSessionId",
+  source,
+  external_activity_id AS "externalActivityId",
+  name,
+  activity_type AS "activityType",
+  start_time AS "startTime",
+  distance_km AS "distanceKm",
+  duration_sec AS "durationSec",
+  avg_pace_sec_per_km AS "avgPaceSecPerKm",
+  avg_hr AS "avgHr",
+  created_at AS "createdAt",
+  updated_at AS "updatedAt"
+`;
+
+function mapActivity(row: ActivityRow): Activity {
+  return {
+    ...row,
+    startTime: row.startTime.toISOString(),
+    distanceKm: Number(row.distanceKm),
+    avgPaceSecPerKm:
+      row.avgPaceSecPerKm == null ? null : Number(row.avgPaceSecPerKm),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
+export async function createActivity(input: CreateActivityInput): Promise<Activity> {
+  const result = await getDatabasePool().query<ActivityRow>(
+    `INSERT INTO run_activities (
+       athlete_id, plan_session_id, source, external_activity_id, name,
+       activity_type, start_time, distance_km, duration_sec, avg_pace_sec_per_km, avg_hr
+     )
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     RETURNING ${ACTIVITY_COLUMNS}`,
+    [
+      input.athleteId,
+      input.planSessionId,
+      input.source,
+      input.externalActivityId,
+      input.name,
+      input.activityType,
+      input.startTime,
+      input.distanceKm,
+      input.durationSec,
+      input.avgPaceSecPerKm,
+      input.avgHr,
+    ],
+  );
+  return mapActivity(result.rows[0]);
+}
+
+export async function getActivityById(id: string): Promise<Activity | null> {
+  const result = await getDatabasePool().query<ActivityRow>(
+    `SELECT ${ACTIVITY_COLUMNS} FROM run_activities WHERE id = $1`,
+    [id],
+  );
+  return result.rows[0] ? mapActivity(result.rows[0]) : null;
+}
+
+export async function listActivitiesByAthlete(
+  athleteId: string,
+  limit = 100,
+): Promise<Activity[]> {
+  const result = await getDatabasePool().query<ActivityRow>(
+    `SELECT ${ACTIVITY_COLUMNS}
+     FROM run_activities
+     WHERE athlete_id = $1
+     ORDER BY start_time DESC
+     LIMIT $2`,
+    [athleteId, limit],
+  );
+  return result.rows.map(mapActivity);
+}
+
+export async function updateActivity(
+  id: string,
+  input: UpdateActivityInput,
+): Promise<Activity | null> {
+  const result = await getDatabasePool().query<ActivityRow>(
+    `UPDATE run_activities
+     SET athlete_id = $2,
+         plan_session_id = $3,
+         source = $4,
+         external_activity_id = $5,
+         name = $6,
+         activity_type = $7,
+         start_time = $8,
+         distance_km = $9,
+         duration_sec = $10,
+         avg_pace_sec_per_km = $11,
+         avg_hr = $12,
+         updated_at = NOW()
+     WHERE id = $1
+     RETURNING ${ACTIVITY_COLUMNS}`,
+    [
+      id,
+      input.athleteId,
+      input.planSessionId,
+      input.source,
+      input.externalActivityId,
+      input.name,
+      input.activityType,
+      input.startTime,
+      input.distanceKm,
+      input.durationSec,
+      input.avgPaceSecPerKm,
+      input.avgHr,
+    ],
+  );
+  return result.rows[0] ? mapActivity(result.rows[0]) : null;
+}
+
+export async function deleteActivity(id: string): Promise<boolean> {
+  const result = await getDatabasePool().query(
+    'DELETE FROM run_activities WHERE id = $1',
+    [id],
+  );
+  return (result.rowCount ?? 0) > 0;
+}

@@ -1,15 +1,42 @@
 # Adaptive Running Coach — BE
 
-Node (Express + TypeScript) API for Adaptive Running Coach with mock Garmin-shaped data.
+Node (Express + TypeScript) API for Adaptive Running Coach.
 
 ## Setup
 
 ```bash
 npm install
+cp .env.example .env
 npm run dev
 ```
 
 API listens on http://localhost:4000.
+
+## PostgreSQL
+
+The server uses a PostgreSQL connection pool configured by `DATABASE_URL`. The local
+development database `adaptive_running_coach` has an empty schema with no seed data.
+The example URI uses the local Unix socket and current OS user. Replace it with your
+PostgreSQL connection URI when using a different database:
+
+```env
+DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/DATABASE
+```
+
+The database pool connects lazily when a service uses it, so the API can start before
+`DATABASE_URL` is configured. `checkDatabaseConnection()` is available for an explicit
+connection check.
+
+The initial table structure is in `sql/schema.sql`. Apply it to a new or empty local
+database with:
+
+```bash
+psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/schema.sql
+```
+
+The models expose database CRUD helpers. Google authentication is not implemented yet;
+athlete-specific API reads remain unavailable until auth middleware supplies the
+authenticated Google subject.
 
 ## Pair with UI
 

@@ -1,5 +1,9 @@
 import type { Response } from 'express';
 
+export function httpError(status: number, message: string): Error & { status: number } {
+  return Object.assign(new Error(message), { status });
+}
+
 export function sendError(res: Response, err: unknown): void {
   const status =
     typeof err === 'object' && err && 'status' in err && typeof (err as { status: unknown }).status === 'number'

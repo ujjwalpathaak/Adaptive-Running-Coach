@@ -1,6 +1,6 @@
 # Adaptive Running Coach
 
-Sample website for an adaptive running coach dashboard. React (Vite) frontend + Node (Express) API with mock Garmin-shaped training data.
+Adaptive Running Coach dashboard with a React (Vite) frontend and Node (Express) API. The backend has an empty PostgreSQL schema and Garmin Personal API integration.
 
 ## Stack
 
