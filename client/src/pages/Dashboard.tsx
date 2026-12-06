@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { api } from '../api'
-import { SignOutButton } from '../GoogleSignIn'
+import { MainNavigation } from '../components/MainNavigation'
 import type { Athlete, TrainingPlan } from '../types'
 import {
   daysUntil,
@@ -152,15 +151,7 @@ export function Dashboard() {
             {athlete ? `Welcome back, ${athlete.name}` : 'Loading your coaching view…'}
           </p>
         </div>
-        <nav className="dash__nav">
-          <Link to="/" aria-current="page">
-            Dashboard
-          </Link>
-          <Link to="/fitness">Fitness</Link>
-          <Link to="/runs">Garmin runs</Link>
-          <Link to="/engine">Engine</Link>
-          <SignOutButton />
-        </nav>
+        <MainNavigation active="dashboard" />
       </header>
 
       {error && (

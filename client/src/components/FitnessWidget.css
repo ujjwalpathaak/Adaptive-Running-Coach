@@ -1,0 +1,138 @@
+.fitness-widget {
+  position: relative;
+}
+
+.fitness-widget__trigger {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-sage);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.fitness-widget__trigger:hover,
+.fitness-widget__trigger[aria-expanded='true'] {
+  color: var(--color-fog);
+}
+
+.fitness-widget__panel {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 0.75rem);
+  right: 0;
+  width: min(44rem, calc(100vw - 2rem));
+  max-height: min(70vh, 36rem);
+  overflow: auto;
+  padding: 1rem;
+  border: 1px solid rgba(232, 240, 235, 0.18);
+  border-radius: 8px;
+  background: #102a21;
+  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.38);
+}
+
+.fitness-widget__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.fitness-widget__heading h2 {
+  margin: 0;
+  color: var(--color-fog);
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+}
+
+.fitness-widget__heading > div {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.fitness-widget__refresh,
+.fitness-widget__close {
+  border: 0;
+  background: transparent;
+  color: var(--color-sage);
+  font: inherit;
+  cursor: pointer;
+}
+
+.fitness-widget__refresh:hover:not(:disabled),
+.fitness-widget__close:hover {
+  color: var(--color-fog);
+}
+
+.fitness-widget__refresh:disabled {
+  cursor: wait;
+}
+
+.fitness-widget__close {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.fitness-widget__message,
+.fitness-widget__error {
+  margin: 0.75rem 0;
+  color: var(--color-sage);
+  line-height: 1.5;
+}
+
+.fitness-widget__message a {
+  color: var(--color-fog);
+}
+
+.fitness-widget__error {
+  color: #ffcbb8;
+}
+
+.fitness-widget__table-wrap {
+  overflow-x: auto;
+}
+
+.fitness-widget table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.fitness-widget th,
+.fitness-widget td {
+  padding: 0.65rem 0.55rem;
+  border-bottom: 1px solid rgba(232, 240, 235, 0.12);
+  white-space: nowrap;
+}
+
+.fitness-widget thead th {
+  color: var(--color-sage);
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.fitness-widget tbody th {
+  color: var(--color-fog);
+  font-weight: 700;
+}
+
+.fitness-widget td {
+  color: var(--color-mist);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 700px) {
+  .fitness-widget__panel {
+    position: fixed;
+    top: 1rem;
+    right: 1rem;
+    left: 1rem;
+    width: auto;
+    max-height: calc(100vh - 2rem);
+  }
+}

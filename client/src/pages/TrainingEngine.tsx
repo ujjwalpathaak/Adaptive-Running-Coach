@@ -1,5 +1,4 @@
-import { Link } from 'react-router-dom'
-import { SignOutButton } from '../GoogleSignIn'
+import { MainNavigation } from '../components/MainNavigation'
 import './Dashboard.css'
 import './TrainingEngine.css'
 
@@ -8,7 +7,7 @@ const workflow = [
     step: '01',
     title: 'Complete the fitness check',
     description:
-      'Plan setup stays locked until three Garmin runs of at least 30 minutes are available. The Fitness page shows your median pace, recent distances, and low-confidence pace-based estimates for common race distances.',
+    'Plan setup stays locked until three Garmin runs of at least 30 minutes are available. The Fitness profile widget summarizes median and best full-activity results for standard distances.',
   },
   {
     step: '02',
@@ -44,15 +43,7 @@ export function TrainingEngine() {
           <p className="dash__brand">Adaptive Running Coach</p>
           <p className="dash__greeting">Training engine</p>
         </div>
-        <nav className="dash__nav" aria-label="Main navigation">
-          <Link to="/">Dashboard</Link>
-          <Link to="/fitness">Fitness</Link>
-          <Link to="/runs">Garmin runs</Link>
-          <Link to="/engine" aria-current="page">
-            Engine
-          </Link>
-          <SignOutButton />
-        </nav>
+        <MainNavigation active="engine" />
       </header>
 
       <main className="engine" aria-labelledby="engine-heading">

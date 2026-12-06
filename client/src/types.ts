@@ -193,6 +193,24 @@ export interface FitnessCheckResponse {
   profile: FitnessProfile | null
 }
 
+export interface FitnessDistanceSummaryRow {
+  label: string
+  distanceKm: number
+  statistic: 'Median' | 'Best'
+  timeSec: number
+  paceSecPerKm: number | null
+  avgHr: number | null
+}
+
+export interface FitnessWidgetResponse {
+  garminConnected: boolean
+  ready: boolean
+  blocker: string | null
+  qualifyingRunCount: number
+  requiredRunCount: number
+  rows: FitnessDistanceSummaryRow[]
+}
+
 export interface SessionScore {
   sessionId: string
   activityId: string

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { api } from '../api'
-import { SignOutButton } from '../GoogleSignIn'
+import { MainNavigation } from '../components/MainNavigation'
 import type { GarminRunRow } from '../types'
 import { formatDate, formatDuration, formatPace } from '../utils/format'
 import './Dashboard.css'
@@ -103,15 +103,7 @@ export function GarminRuns() {
           <p className="dash__brand">Adaptive Running Coach</p>
           <p className="dash__greeting">Garmin runs</p>
         </div>
-        <nav className="dash__nav">
-          <Link to="/">Dashboard</Link>
-          <Link to="/fitness">Fitness</Link>
-          <Link to="/runs" aria-current="page">
-            Garmin runs
-          </Link>
-          <Link to="/engine">Engine</Link>
-          <SignOutButton />
-        </nav>
+        <MainNavigation active="runs" />
       </header>
 
       <section className="runs" aria-labelledby="runs-heading">

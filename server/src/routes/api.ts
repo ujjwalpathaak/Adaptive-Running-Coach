@@ -23,6 +23,7 @@ import {
 } from "../controllers/planController.js";
 import { getCacheMode } from "../helpers/redisCache.js";
 import { requireGoogleAuth } from "../helpers/googleAuth.js";
+import { getFitnessWidgetController } from "../controllers/fitnessWidgetController.js";
 
 export const apiRouter = Router();
 
@@ -50,6 +51,7 @@ apiRouter.get("/garmin/runs", getGarminRunsController);
 apiRouter.get("/garmin/runs/:id", getGarminRunDetailController);
 apiRouter.post("/garmin/cache/clear", clearGarminCacheController);
 apiRouter.get("/fitness/profile", getFitnessProfileController);
+apiRouter.get("/fitness/widget", getFitnessWidgetController);
 apiRouter.get("/plan/current", getCurrentPlanController);
 apiRouter.post("/plan", createPlanController);
 apiRouter.post("/plan/end", endPlanController);

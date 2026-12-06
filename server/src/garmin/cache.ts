@@ -19,8 +19,9 @@ function listKey(
   startDate?: string,
   endDate?: string,
   limit?: number,
+  allPages?: boolean,
 ): string {
-  return `${athletePrefix(athleteId)}runs:${startDate ?? 'default'}:${endDate ?? 'default'}:${limit ?? 50}`;
+  return `${athletePrefix(athleteId)}runs:${startDate ?? 'default'}:${endDate ?? 'default'}:${limit ?? 50}:${allPages ? 'all' : 'page'}`;
 }
 
 function detailKey(athleteId: string, id: string): string {
@@ -33,10 +34,17 @@ export async function getCachedGarminRuns(options: {
   startDate?: string;
   endDate?: string;
   limit?: number;
+  allPages?: boolean;
   refresh?: boolean;
 }): Promise<{ runs: GarminRunRow[]; cache: 'hit' | 'miss'; store: 'redis' | 'memory' }> {
   const { athleteId, apiKey } = options;
-  const key = listKey(athleteId, options?.startDate, options?.endDate, options?.limit);
+  const key = listKey(
+    athleteId,
+    options?.startDate,
+    options?.endDate,
+    options?.limit,
+    options?.allPages,
+  );
 
   if (!options?.refresh) {
     const cached = await cacheGet<GarminRunRow[]>(key);

@@ -101,6 +101,24 @@ CREATE TABLE IF NOT EXISTS run_activities (
   CHECK (source <> 'garmin' OR external_activity_id IS NOT NULL)
 );
 
+CREATE TABLE IF NOT EXISTS fitness_activity_sync_state (
+  athlete_id UUID PRIMARY KEY REFERENCES athletes(id) ON DELETE CASCADE,
+  initial_sync_completed BOOLEAN NOT NULL DEFAULT FALSE,
+  last_activity_id TEXT,
+  last_activity_start_time TIMESTAMPTZ,
+  last_synced_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS fitness_distance_cursors (
+  athlete_id UUID NOT NULL REFERENCES athletes(id) ON DELETE CASCADE,
+  distance_label TEXT NOT NULL,
+  distance_km NUMERIC(8, 4) NOT NULL,
+  last_activity_id TEXT NOT NULL,
+  last_activity_start_time TIMESTAMPTZ NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (athlete_id, distance_km)
+);
+
 CREATE TABLE IF NOT EXISTS adaptation_audits (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
   plan_id UUID NOT NULL REFERENCES training_plans(id) ON DELETE CASCADE,

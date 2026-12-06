@@ -28,7 +28,7 @@ The database pool connects lazily when a service uses it, so the API can start b
 `DATABASE_URL` is configured. `checkDatabaseConnection()` is available for an explicit
 connection check.
 
-The initial table structure is in `sql/schema.sql`. Apply it to a new or empty local
+The initial table structure is in `sql/schema.sql`. Apply it to a new or existing local
 database with:
 
 ```bash
@@ -36,8 +36,8 @@ psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/schema.sql
 ```
 
 The models expose database CRUD helpers. `/api/health` and `POST /api/auth/session` are
-public; other API routes require an authenticated session. Apply `sql/schema.sql` to add
-the `auth_sessions` table to an existing database; this does not add or seed rows.
+public; other API routes require an authenticated session. Reapplying the schema creates
+new tables such as Garmin fitness sync state and per-distance cursors without seeding rows.
 
 The client uses Google Identity Services to exchange a Google ID token for a revocable,
 PostgreSQL-backed session. The API stores only a SHA-256 hash of a randomly generated

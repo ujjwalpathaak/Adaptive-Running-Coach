@@ -220,6 +220,62 @@ function extractSeries(details: Record<string, unknown> | null): GarminRunDetail
   };
 }
 
+async function fetchGarminRunPage(
+  athleteId: string,
+  apiKey: string,
+  startDate: string | undefined,
+  endDate: string | undefined,
+  limit: number,
+  offset: number,
+): Promise<{ runs: GarminRunRow[]; count: number; signature: string }> {
+  const end = endDate ? new Date(endDate) : new Date();
+  const start = startDate
+  ? new Date(startDate)
+  : new Date(end.getTime() - 90 * 24 * 60 * 60 * 1000);
+
+  const token = await obtainAccessToken(athleteId, apiKey);
+  const url = new URL(ACTIVITIES_URL);
+  url.searchParams.set('startDate', isoDate(start));
+  url.searchParams.set('endDate', isoDate(end));
+  url.searchParams.set('limit', String(limit));
+  url.searchParams.set('start', String(offset));
+
+  const res = await fetch(url, {
+  headers: { Authorization: `Bearer ${token}` },
+  });
+
+  if (!res.ok) {
+  if (res.status === 401 || res.status === 403) clearGarminTokenCache(athleteId);
+  throw Object.assign(
+    new Error(
+      res.status === 401 || res.status === 403
+        ? 'Garmin rejected the connected key. Reconnect your Garmin account.'
+        : `Garmin activities request failed (${res.status}).`,
+    ),
+    { status: 502 },
+  );
+  }
+
+  const payload = (await res.json()) as unknown;
+  const list = Array.isArray(payload)
+  ? payload
+  : Array.isArray((payload as { activities?: unknown[] }).activities)
+    ? ((payload as { activities: unknown[] }).activities)
+    : [];
+
+  const signature = list
+  .map((item) => {
+    const row = (item ?? {}) as Record<string, unknown>;
+    return String(row.activityId ?? row.activityIdEncoded ?? '');
+  })
+  .join(',');
+  const runs = list
+  .map((item) => mapActivity((item ?? {}) as Record<string, unknown>))
+  .filter((row): row is GarminRunRow => row != null)
+  .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
+  return { runs, count: list.length, signature };
+}
+
 export async function fetchGarminRuns(
   athleteId: string,
   apiKey: string,
@@ -227,48 +283,47 @@ export async function fetchGarminRuns(
   startDate?: string;
   endDate?: string;
   limit?: number;
+  allPages?: boolean;
   },
 ): Promise<GarminRunRow[]> {
-  const end = options?.endDate ? new Date(options.endDate) : new Date();
-  const start = options?.startDate
-    ? new Date(options.startDate)
-    : new Date(end.getTime() - 90 * 24 * 60 * 60 * 1000);
   const limit = options?.limit ?? 50;
-
-  const token = await obtainAccessToken(athleteId, apiKey);
-  const url = new URL(ACTIVITIES_URL);
-  url.searchParams.set('startDate', isoDate(start));
-  url.searchParams.set('endDate', isoDate(end));
-  url.searchParams.set('limit', String(limit));
-  url.searchParams.set('start', '0');
-
-  const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-
-  if (!res.ok) {
-    if (res.status === 401 || res.status === 403) clearGarminTokenCache(athleteId);
-    throw Object.assign(
-      new Error(
-        res.status === 401 || res.status === 403
-          ? 'Garmin rejected the connected key. Reconnect your Garmin account.'
-          : `Garmin activities request failed (${res.status}).`,
-      ),
-      { status: 502 },
-    );
+  if (!options?.allPages) {
+  const page = await fetchGarminRunPage(
+    athleteId,
+    apiKey,
+    options?.startDate,
+    options?.endDate,
+    limit,
+    0,
+  );
+  return page.runs;
   }
 
-  const payload = (await res.json()) as unknown;
-  const list = Array.isArray(payload)
-    ? payload
-    : Array.isArray((payload as { activities?: unknown[] }).activities)
-      ? ((payload as { activities: unknown[] }).activities)
-      : [];
+  const runs: GarminRunRow[] = [];
+  const seenIds = new Set<string>();
+  const seenPages = new Set<string>();
+  let offset = 0;
+  while (true) {
+  const page = await fetchGarminRunPage(
+    athleteId,
+    apiKey,
+    options?.startDate,
+    options?.endDate,
+    limit,
+    offset,
+  );
+  if (page.signature && seenPages.has(page.signature)) break;
+  if (page.signature) seenPages.add(page.signature);
+  const unseen = page.runs.filter((run) => !seenIds.has(run.id));
+  for (const run of unseen) {
+    seenIds.add(run.id);
+    runs.push(run);
+  }
+  if (page.count < limit || page.count === 0) break;
+  offset += page.count;
+  }
 
-  return list
-    .map((item) => mapActivity((item ?? {}) as Record<string, unknown>))
-    .filter((row): row is GarminRunRow => row != null)
-    .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
+  return runs.sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
 }
 
 export async function fetchGarminRunDetail(
