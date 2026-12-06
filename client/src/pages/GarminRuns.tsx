@@ -11,7 +11,7 @@ import './GarminRuns.css'
 export function GarminRuns() {
   const navigate = useNavigate()
   const [runs, setRuns] = useState<GarminRunRow[]>([])
-  const [configured, setConfigured] = useState(true)
+  const [configured, setConfigured] = useState(false)
   const [setupUrl, setSetupUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -23,7 +23,6 @@ export function GarminRuns() {
   async function loadRuns(refresh = false) {
     try {
       if (refresh) setRefreshing(true)
-      setError(null)
       const status = await api.getGarminStatus()
       setConfigured(status.configured)
       setSetupUrl(status.docs)
@@ -86,6 +85,11 @@ export function GarminRuns() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not disconnect Garmin')
     }
+  }
+
+  function handleRefresh() {
+    setError(null)
+    void loadRuns(true)
   }
 
   useEffect(() => {
@@ -159,7 +163,7 @@ export function GarminRuns() {
               type="button"
               className="btn btn--primary"
               disabled={refreshing}
-              onClick={() => void loadRuns(true)}
+              onClick={handleRefresh}
             >
               {refreshing ? 'Refreshing…' : 'Refresh from Garmin'}
             </button>
