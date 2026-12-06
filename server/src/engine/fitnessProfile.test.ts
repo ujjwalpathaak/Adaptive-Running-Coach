@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { estimateCurrentPaceSecPerKm } from './fitness.js';
 import { buildFitnessProfile, PaceExtrapolationAlgorithm } from './fitnessProfile.js';
 import type { GarminRunRow } from '../models/garmin.js';
 
@@ -19,10 +20,15 @@ function run(id: string, startTime: string, distanceKm: number, pace: number): G
 const projection = new PaceExtrapolationAlgorithm();
 
 test('fitness profile stays blocked until three qualifying runs exist', () => {
+  const underThirtyMinutes = {
+    ...run('short', '2026-01-01T07:00:00Z', 5, 300),
+    durationSec: 1799,
+  };
   const result = buildFitnessProfile(
     [
       run('1', '2026-01-03T08:00:00Z', 5, 300),
       run('2', '2026-01-02T08:00:00Z', 6, 330),
+      underThirtyMinutes,
     ],
     projection,
     'test-profile',
@@ -62,4 +68,19 @@ test('fitness profile uses median pace and produces pace-based estimates for all
     ],
   );
   assert.equal(result.profile?.confidence, 'low');
+});
+
+test('fitness profile derives pace from duration and distance when Garmin pace is missing', () => {
+  const runs = [
+    { ...run('newest', '2026-01-03T08:00:00Z', 8, 300), durationSec: 2640, avgPaceSecPerKm: null },
+    { ...run('middle', '2026-01-02T08:00:00Z', 7, 300), durationSec: 2310, avgPaceSecPerKm: null },
+    { ...run('oldest', '2026-01-01T08:00:00Z', 6, 300), durationSec: 1980, avgPaceSecPerKm: null },
+  ];
+
+  const result = buildFitnessProfile(runs, projection, 'test-profile');
+
+  assert.equal(result.ready, true);
+  assert.equal(result.profile?.currentPaceSecPerKm, 330);
+  assert.equal(estimateCurrentPaceSecPerKm(runs), 330);
+  assert.deepEqual(result.qualifyingRuns.map((activity) => activity.paceSecPerKm), [330, 330, 330]);
 });

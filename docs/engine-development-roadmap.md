@@ -61,8 +61,8 @@ Implemented in [fitness.ts](../server/src/engine/fitness.ts) and called by
 - A qualifying run has duration `>= 1,800 seconds` and distance `> 0`.
 - The request loads activities from a 90-day range (limit 80); the newest three
   qualifying activities are used for calibration.
-- Current pace is the median of their available average paces. If no usable
-  pace is present, plan creation fails.
+- Current pace is the median pace of those runs. When Garmin omits average pace,
+  the engine derives that run's pace as `duration / distance`.
 - Longest distance is the maximum of the three.
 - Typical distance is the median of the other distances, with a 4 km floor.
 - Ability-week estimate:
@@ -206,9 +206,10 @@ plan, race result, or historical weeks.
 1. Keep Garmin connection/setup reachable so the athlete can satisfy the gate.
 2. Require at least three Garmin runs of 30 minutes before declaring the
    fitness profile ready.
-3. Create and persist a profile containing source runs, assessment date,
-   selected algorithm/version, current pace/volume, readiness, and projected
-   times for 5/10/15 km, half, and full marathon.
+3. This milestone creates a profile response containing source runs,
+   assessment date, selected algorithm/version, baseline metrics, and projected
+   times for 5/10/15 km, half, and full marathon. Persistence/history is
+   deferred to the durable-data stage.
 4. If incomplete, show the exact blocker and next action (for example, connect
    Garmin or complete another qualifying run).
 5. Keep explanatory/help pages reachable; block plan creation and other
@@ -343,7 +344,7 @@ agreed.
    athlete, or selected per plan? Existing plans need to retain their original
    algorithm version.
 
-## 8. Test expectations
+## 7. Test expectations
 
 Add focused, deterministic tests at each stage:
 

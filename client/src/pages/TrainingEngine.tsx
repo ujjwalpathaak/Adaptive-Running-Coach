@@ -6,9 +6,9 @@ import './TrainingEngine.css'
 const workflow = [
   {
     step: '01',
-    title: 'Establish a starting point',
+    title: 'Complete the fitness check',
     description:
-      'The engine checks up to 90 days of Garmin runs and requires three runs of at least 30 minutes. Their median pace, longest distance, and typical distance estimate current fitness.',
+      'Plan setup stays locked until three Garmin runs of at least 30 minutes are available. The Fitness page shows your median pace, recent distances, and low-confidence pace-based estimates for common race distances.',
   },
   {
     step: '02',
@@ -143,9 +143,10 @@ export function TrainingEngine() {
             The current version does not account for injury history, sleep, life stress,
             strength training, or subjective effort. Automatic run scoring relies mainly on
             distance and pace; heart-rate and fatigue signals are not fully integrated.
-            Weekly workout placement needs more validation for plans with over three training
-            days. Plans currently live in server memory, and race day does not automatically
-            close a plan or record a finish result.
+            The fitness profile is derived from Garmin data when requested and is not yet
+            persisted. Optional age, gender, and height inputs are not used in V1 algorithms.
+            Plans currently live in server memory, and race day does not automatically close
+            a plan or record a finish result.
           </p>
         </aside>
       </main>

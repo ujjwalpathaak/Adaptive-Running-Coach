@@ -1,17 +1,25 @@
 # Plan creation logic (Adaptive Running Coach)
 
-How `POST /api/plan` builds a locked training week from Garmin fitness + race goal.
+How the Fitness Check gates `POST /api/plan`, and how the current service builds
+a locked training week from Garmin fitness + race goal.
 
 Related: [running-plan-guide-learnings.md](./running-plan-guide-learnings.md) (external coaching principles).
+Detailed current-state audit and staged design:
+[engine-development-roadmap.md](./engine-development-roadmap.md).
 
 ---
 
 ## Pipeline overview
 
 ```text
-Form inputs
-    → Fetch Garmin runs
+Sign in
+    → Fitness Check page (/fitness)
+    → GET /api/fitness/profile
     → ① Fitness gate (last 3 × 30+ min)
+        → not ready: keep Garmin and Engine pages available; block Dashboard
+        → ready: show pace-based estimates; allow Dashboard
+    → Goal form
+    → Fetch Garmin runs again
     → ② Calibrate current fitness (pace / longest / typical)
     → ③ Goal feasibility check  ← fails create if unrealistic
     → ④ Phase + progression (current → goal for THIS week)
@@ -21,6 +29,9 @@ Form inputs
 ```
 
 Code entry: `createPlan` in `server/src/service/planService.ts`.
+Fitness UI/API entry: `FitnessCheck` in `client/src/pages/FitnessCheck.tsx`,
+`getFitnessProfileController`, and `getFitnessCheck` in
+`server/src/service/fitnessProfileService.ts`.
 
 ---
 
@@ -40,11 +51,20 @@ Constraints: one active plan at a time (409 if already active).
 
 ## Step ① — Fitness gate
 
-**Module:** `server/src/engine/fitness.ts` → `assertFitnessReady`
+**Modules:** `server/src/engine/fitness.ts` → `assertFitnessReady`;
+`server/src/engine/fitnessProfile.ts` → `buildFitnessProfile`
 
 - Load up to 90 days of Garmin runs (wide window so “last 3” can be found).
 - Qualifying run: duration ≥ 30 min and distance &gt; 0.
 - Need **at least 3** qualifying runs.
+- The authenticated Fitness Check route remains available while the Dashboard
+  redirects to `/fitness` if the profile is not ready. Garmin runs/setup and
+  Engine guidance remain accessible.
+- When ready, the profile displays the latest three qualifying activities,
+  median pace, longest/typical distance, and estimates for 5/10/15 km, half, and
+  full marathon. Estimate formula: `median pace (sec/km) × distance (km)`.
+- These are low-confidence pace extrapolations, not race predictions. The
+  profile is generated on request and is not persisted in this milestone.
 
 **Fail:** `400` — e.g. *Need at least 3 runs of 30+ minutes…*
 
@@ -67,6 +87,9 @@ From the **3 most recent** qualifying runs:
 This is the **field pace anchor** (where you are now). Race goal is not used as today’s easy pace.
 
 **Fail:** `400` if pace cannot be read from last 3.
+
+Both Fitness Check and plan creation can derive an individual run's pace from
+`durationSec / distanceKm` when Garmin omits average pace.
 
 ---
 
@@ -119,6 +142,9 @@ Stores on plan: `startingPaceSecPerKm`, `startingDaysToRace` for later Monday ro
 - Place N training days across Mon–Sun.
 - Split weekly km into easy / quality / long (+ rest).
 - Attach prescriptions (structure, notes, pace band) and expectations for scoring.
+- Workout prescription and expectation logic is injected through the
+  `WorkoutTypeAlgorithm` strategy. The default registry still uses the
+  existing phase-based templates.
 
 ---
 
@@ -150,6 +176,20 @@ Sync cursor advances to newest Garmin run. Out-of-week runs are **not** attached
 Although PostgreSQL plan tables and model helpers exist, `planService.ts` currently keeps
 the active plan in server memory. A server restart loses it; durable plan/week history is
 not wired into the engine yet.
+
+## Replaceable algorithms
+
+`server/src/engine/strategies.ts` defines typed contracts and current default
+implementations for fitness profiling, race-time projection, goal feasibility,
+progression, weekly structure, workout prescriptions, and run evaluation.
+`createEngineAlgorithms()` composes the defaults and accepts replacements; the
+plan service uses `defaultEngineAlgorithms`. The current implementations are
+behavior-preserving wrappers except for the separately tested correction that
+places the quality distance slot on the matching training day.
+
+Algorithm IDs are included in fitness profile responses, but are not yet saved
+with durable plans/weeks. Per-athlete or per-plan algorithm selection is still
+an open design decision.
 
 ---
 

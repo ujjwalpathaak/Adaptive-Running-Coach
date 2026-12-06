@@ -97,10 +97,20 @@ function median(nums: number[]): number | null {
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
 }
 
+export function runPaceSecPerKm(run: GarminRunRow): number | null {
+  if (run.avgPaceSecPerKm != null && run.avgPaceSecPerKm > 0) {
+    return Math.round(run.avgPaceSecPerKm);
+  }
+  if (run.distanceKm > 0 && run.durationSec > 0) {
+    return Math.round(run.durationSec / run.distanceKm);
+  }
+  return null;
+}
+
 /** Median pace from the last 3 calibration runs. */
 export function estimateCurrentPaceSecPerKm(runs: GarminRunRow[]): number | null {
   const paces = lastCalibrationRuns(runs)
-    .map((r) => r.avgPaceSecPerKm)
+    .map(runPaceSecPerKm)
     .filter((p): p is number => p != null && p > 0);
   const m = median(paces);
   return m == null ? null : Math.round(m);
@@ -137,7 +147,7 @@ export function assessFitness(
   const recentWeeklyKm = round1(Math.max(abilityWeeklyKm * 0.92, sumLast3Km));
 
   const paces = calibration
-    .map((r) => r.avgPaceSecPerKm)
+    .map(runPaceSecPerKm)
     .filter((p): p is number => p != null && p > 0);
   const avgPaceSecPerKm = median(paces);
 

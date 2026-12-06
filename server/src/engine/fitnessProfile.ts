@@ -3,6 +3,7 @@ import {
   assertFitnessReady,
   lastCalibrationRuns,
   qualifyingRuns,
+  runPaceSecPerKm,
 } from './fitness.js';
 
 export interface ProjectedRaceTime {
@@ -69,18 +70,8 @@ function median(values: number[]): number | null {
     : sorted[middle]!;
 }
 
-function paceForRun(run: GarminRunRow): number | null {
-  if (run.avgPaceSecPerKm != null && run.avgPaceSecPerKm > 0) {
-    return Math.round(run.avgPaceSecPerKm);
-  }
-  if (run.distanceKm > 0 && run.durationSec > 0) {
-    return Math.round(run.durationSec / run.distanceKm);
-  }
-  return null;
-}
-
 function summarizeRun(run: GarminRunRow): FitnessRunSummary | null {
-  const paceSecPerKm = paceForRun(run);
+  const paceSecPerKm = runPaceSecPerKm(run);
   if (paceSecPerKm == null) return null;
   return {
     id: String(run.id),
