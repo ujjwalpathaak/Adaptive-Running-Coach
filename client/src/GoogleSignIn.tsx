@@ -21,10 +21,10 @@ function loadGoogleIdentity(): Promise<void> {
   })
 }
 
-export function GoogleSignIn() {
+export function GoogleSignIn({ initialError }: { initialError?: string | null }) {
   const buttonRef = useRef<HTMLDivElement>(null)
   const { signIn } = useAuth()
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(initialError ?? null)
   const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim()
 
   useEffect(() => {
@@ -43,8 +43,13 @@ export function GoogleSignIn() {
         googleIdentity.initialize({
           client_id: clientId,
           callback: ({ credential }) => {
-            if (credential) signIn(credential)
-            else setError('Google did not return an ID token. Please try again.')
+            if (credential) {
+              void signIn(credential).catch((cause: unknown) => {
+                setError(cause instanceof Error ? cause.message : 'Google sign-in failed.')
+              })
+            } else {
+              setError('Google did not return an ID token. Please try again.')
+            }
           },
         })
         googleIdentity.renderButton(button, {
@@ -91,9 +96,23 @@ export function GoogleSignIn() {
 
 export function SignOutButton() {
   const { signOut } = useAuth()
+  const [error, setError] = useState<string | null>(null)
+
+  async function handleSignOut() {
+    const succeeded = await signOut()
+    setError(succeeded ? null : 'Sign out failed. Please try again.')
+  }
+
   return (
-    <button className="auth-signout" type="button" onClick={signOut}>
-      Sign out
-    </button>
+    <>
+      <button className="auth-signout" type="button" onClick={() => void handleSignOut()}>
+        Sign out
+      </button>
+      {error && (
+        <span className="google-signin__error" role="alert">
+          {error}
+        </span>
+      )}
+    </>
   )
 }

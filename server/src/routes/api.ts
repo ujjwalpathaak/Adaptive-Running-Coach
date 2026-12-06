@@ -1,4 +1,9 @@
 import { Router } from "express";
+import {
+  createGoogleSessionController,
+  endGoogleSessionController,
+  getCurrentSessionController,
+} from "../controllers/authController.js";
 import { getActivitiesController } from "../controllers/activityController.js";
 import { getAthleteController } from "../controllers/athleteController.js";
 import {
@@ -30,8 +35,11 @@ apiRouter.get("/health", (_req, res) => {
   });
 });
 
+apiRouter.post("/auth/session", createGoogleSessionController);
 apiRouter.use(requireGoogleAuth);
 
+apiRouter.get("/auth/session", getCurrentSessionController);
+apiRouter.delete("/auth/session", endGoogleSessionController);
 apiRouter.get("/athlete", getAthleteController);
 apiRouter.get("/activities", getActivitiesController);
 apiRouter.get("/garmin/status", getGarminStatusController);

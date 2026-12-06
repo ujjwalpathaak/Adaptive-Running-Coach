@@ -15,7 +15,8 @@ API listens on http://localhost:4000.
 ## PostgreSQL
 
 The server uses a PostgreSQL connection pool configured by `DATABASE_URL`. The local
-development database `adaptive_running_coach` has an empty schema with no seed data.
+development database `adaptive_running_coach` is initialized from the schema without
+seed data.
 The example URI uses the local Unix socket and current OS user. Replace it with your
 PostgreSQL connection URI when using a different database:
 
@@ -34,18 +35,25 @@ database with:
 psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/schema.sql
 ```
 
-The models expose database CRUD helpers. API routes other than `/api/health` require a
-Google ID token. Configure the same Google OAuth 2.0 Web client ID in both the client and
-server environment files. The first authenticated `/api/athlete` request creates or
-updates the athlete profile using the verified Google subject and profile name.
+The models expose database CRUD helpers. `/api/health` and `POST /api/auth/session` are
+public; other API routes require an authenticated session. Apply `sql/schema.sql` to add
+the `auth_sessions` table to an existing database; this does not add or seed rows.
 
-The client uses Google Identity Services and sends its ID token as a bearer token. Create
-a Web application OAuth client in Google Cloud Console, add the development and deployed
-client origins as authorized JavaScript origins, then set:
+The client uses Google Identity Services to exchange a Google ID token for a revocable,
+PostgreSQL-backed session. The API stores only a SHA-256 hash of a randomly generated
+session token and sends the token in an HttpOnly cookie. Sessions last 30 days and are
+revoked on sign-out. The cookie uses `SameSite=Lax` and is marked `Secure` in production.
+Keep the UI and API on the same site so the browser sends the cookie.
+
+Create a Web application OAuth client in Google Cloud Console and add the development
+and deployed client origins as authorized JavaScript origins. Configure the same client
+ID on both sides. Set `CLIENT_ORIGINS` to a comma-separated allowlist of exact browser
+origins; unsafe requests without an allowed `Origin` are rejected.
 
 ```env
 # server/.env
 GOOGLE_CLIENT_ID=your-web-client-id
+CLIENT_ORIGINS=http://localhost:5173,https://your-client.example.com
 
 # client/.env.local
 VITE_GOOGLE_CLIENT_ID=your-web-client-id

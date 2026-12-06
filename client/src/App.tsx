@@ -15,8 +15,15 @@ export default function App() {
 }
 
 function AuthenticatedApp() {
-  const { signedIn } = useAuth()
-  if (!signedIn) return <GoogleSignIn />
+  const { signedIn, sessionChecking, sessionError } = useAuth()
+  if (sessionChecking) {
+    return (
+      <main className="google-signin">
+        <p className="dash__loading">Restoring your session…</p>
+      </main>
+    )
+  }
+  if (!signedIn) return <GoogleSignIn initialError={sessionError} />
 
   return (
     <BrowserRouter>

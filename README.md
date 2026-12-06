@@ -1,6 +1,6 @@
 # Adaptive Running Coach
 
-Adaptive Running Coach dashboard with a React (Vite) frontend and Node (Express) API. The backend has an empty PostgreSQL schema and Garmin Personal API integration.
+Adaptive Running Coach dashboard with a React (Vite) frontend and Node (Express) API. The backend has a PostgreSQL schema and Garmin Personal API integration.
 
 ## Stack
 
@@ -48,14 +48,21 @@ Vite proxies `/api` to the Express server.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/api/health` | Health check |
+| `POST` | `/api/auth/session` | Exchange a Google ID token for a session cookie |
+| `GET` | `/api/auth/session` | Restore the current session |
+| `DELETE` | `/api/auth/session` | Revoke the current session |
 | `GET` | `/api/athlete` | Athlete profile summary |
 | `GET` | `/api/activities` | Recent runs |
 | `GET` | `/api/plan/current` | `{ plan: TrainingPlan \| null }` |
 | `POST` | `/api/plan` | Create the single active plan (409 if one exists) |
 | `POST` | `/api/plan/end` | End the active plan so a new one can be created |
 
-## Next steps (not in this sample)
+Authenticated endpoints require a PostgreSQL-backed HttpOnly session cookie. See
+[server setup](./server/README.md) for Google sign-in, `CLIENT_ORIGINS`, and database
+configuration.
+
+## Remaining work
 
 - Real Garmin Connect OAuth / activity sync
-- Auth and persistence
+- Durable training plan and retained-week persistence
 - Adaptive plan generation from fitness signals

@@ -2,8 +2,10 @@ import { createContext, useContext } from 'react'
 
 export interface AuthContextValue {
   signedIn: boolean
-  signIn: (idToken: string) => void
-  signOut: () => void
+  sessionChecking: boolean
+  sessionError: string | null
+  signIn: (idToken: string) => Promise<void>
+  signOut: () => Promise<boolean>
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

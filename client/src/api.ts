@@ -9,12 +9,7 @@ import type {
   TrainingPlan,
 } from './types'
 
-let authToken: string | null = null
 let onAuthExpired = () => {}
-
-export function setAuthToken(token: string | null) {
-  authToken = token
-}
 
 export function setAuthExpiredHandler(handler: () => void) {
   onAuthExpired = handler
@@ -23,29 +18,46 @@ export function setAuthExpiredHandler(handler: () => void) {
 async function authenticatedFetch(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers)
   if (!headers.has('Content-Type')) headers.set('Content-Type', 'application/json')
-  if (authToken) headers.set('Authorization', `Bearer ${authToken}`)
 
-  const res = await fetch(path, { ...init, headers })
-  if (res.status === 401) onAuthExpired()
+  const res = await fetch(path, { ...init, headers, credentials: 'include' })
+  if (res.status === 401) {
+    const body = (await res.clone().json().catch(() => null)) as { code?: string } | null
+    if (body?.code === 'SESSION_REQUIRED') onAuthExpired()
+  }
   return res
+}
+
+async function errorMessage(res: Response): Promise<string> {
+  let message = `Request failed: ${res.status}`
+  try {
+    const body = (await res.json()) as { error?: string }
+    if (body.error) message = body.error
+  } catch {
+    // keep default message
+  }
+  return message
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await authenticatedFetch(path, init)
-  if (!res.ok) {
-    let message = `Request failed: ${res.status}`
-    try {
-      const body = (await res.json()) as { error?: string }
-      if (body.error) message = body.error
-    } catch {
-      // keep default message
-    }
-    throw new Error(message)
-  }
+  if (!res.ok) throw new Error(await errorMessage(res))
   return res.json() as Promise<T>
 }
 
 export const api = {
+  createGoogleSession: (credential: string) =>
+    request<{ authenticated: true }>('/api/auth/session', {
+      method: 'POST',
+      body: JSON.stringify({ credential }),
+    }),
+  getCurrentAuthSession: async () => {
+    const res = await authenticatedFetch('/api/auth/session')
+    if (res.status === 401) return null
+    if (!res.ok) throw new Error(await errorMessage(res))
+    return res.json() as Promise<{ authenticated: true }>
+  },
+  deleteGoogleSession: () =>
+    request<{ signedOut: true }>('/api/auth/session', { method: 'DELETE' }),
   getAthlete: () => request<Athlete>('/api/athlete'),
   getActivities: () => request<Activity[]>('/api/activities'),
   getCurrentPlan: () => request<{ plan: TrainingPlan | null }>('/api/plan/current'),
