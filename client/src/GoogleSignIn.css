@@ -15,12 +15,6 @@
   border: 1px solid rgba(232, 240, 235, 0.14);
   border-radius: 6px;
   background: rgba(18, 26, 22, 0.75);
-  text-align: center;
-}
-
-.google-signin__card > div {
-  display: flex;
-  justify-content: center;
 }
 
 .google-signin__brand {
