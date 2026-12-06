@@ -156,6 +156,7 @@ export function Dashboard() {
           <Link to="/" aria-current="page">
             Dashboard
           </Link>
+          <Link to="/fitness">Fitness</Link>
           <Link to="/runs">Garmin runs</Link>
           <Link to="/engine">Engine</Link>
           <SignOutButton />

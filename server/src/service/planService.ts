@@ -1,9 +1,5 @@
 import { applyProgressiveAdaptation } from '../engine/adapter.js';
 import {
-  assertFitnessReady,
-  assessFitness,
-  estimateCurrentPaceSecPerKm,
-  FITNESS_WINDOW_DAYS,
   MAX_TRAINING_DAYS_PER_WEEK,
   MIN_LEAD_DAYS_TO_RACE,
   MIN_RACE_DISTANCE_KM,
@@ -11,15 +7,13 @@ import {
   newestRun,
   runsInWindow,
 } from '../engine/fitness.js';
-import { assertGoalFeasible, longestFromRuns } from '../engine/goalFeasibility.js';
+import { longestFromRuns } from '../engine/goalFeasibility.js';
 import { dayStamp, matchRunToSession, sessionForDate } from '../engine/matcher.js';
 import { buildPaceBands } from '../engine/paces.js';
 import { daysToRace } from '../engine/phases.js';
-import { buildWeekTowardGoal, resolveProgressionFocus } from '../engine/progression.js';
-import { scoreSession, detectFatigue } from '../engine/scorer.js';
+import { defaultEngineAlgorithms } from '../engine/strategies.js';
 import {
   addDays,
-  buildWeeklyPlan,
   mondayOf,
 } from '../engine/weeklyBuilder.js';
 import type {
@@ -32,8 +26,8 @@ import type {
 import type { GarminRunRow } from '../models/garmin.js';
 import {
   getEvaluateInputFromRun,
-  getRuns,
 } from './garminService.js';
+import { loadFitnessRuns } from './fitnessProfileService.js';
 import type {
   CreatePlanInput,
   EvaluateRunInput,
@@ -86,28 +80,6 @@ function recalibratePace(plan: TrainingPlan): number {
   const fresh = median(samples);
   if (fresh == null) return Math.round(previous);
   return Math.round(previous * 0.5 + fresh * 0.5);
-}
-
-function isoDateDaysAgo(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() - days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
-async function loadRecentGarminRuns(
-  googleSubject: string,
-  refresh = false,
-): Promise<GarminRunRow[]> {
-  const { runs } = await getRuns(googleSubject, {
-    // Wide enough window to find last 3 qualifying runs for calibration
-    startDate: isoDateDaysAgo(Math.max(90, FITNESS_WINDOW_DAYS + 2)),
-    limit: 80,
-    refresh,
-  });
-  return runs;
 }
 
 function runToActual(run: GarminRunRow): RunActual {
@@ -267,9 +239,9 @@ function rollWeekForward(plan: TrainingPlan, state: PlanState): TrainingPlan {
   // periodic field retest.
   const recalibratedPace = recalibratePace(plan);
   const weeksSinceStart = (plan.weeksSinceStart ?? 0) + 1;
-  const focus = resolveProgressionFocus(weeksSinceStart);
+  const focus = defaultEngineAlgorithms.progression.resolveFocus(weeksSinceStart);
 
-  const progression = buildWeekTowardGoal({
+  const progression = defaultEngineAlgorithms.progression.buildWeek({
     currentPaceSecPerKm: recalibratedPace,
     longestRunKm: plan.fitness.longestRunKm,
     typicalSessionKm: plan.fitness.typicalSessionKm ?? 5,
@@ -285,7 +257,7 @@ function rollWeekForward(plan: TrainingPlan, state: PlanState): TrainingPlan {
     previousPaceBlend: plan.lastPaceBlend ?? 0,
   });
 
-  const week = buildWeeklyPlan({
+  const week = defaultEngineAlgorithms.weeklyStructure.build({
     weekOf: thisMonday,
     weeklyKm: progression.weeklyKm,
     trainingDays: plan.trainingDaysPerWeek,
@@ -410,20 +382,20 @@ export async function createPlan(
     );
   }
 
-  const runs = await loadRecentGarminRuns(googleSubject, true);
-  const gate = assertFitnessReady(runs);
+  const runs = await loadFitnessRuns(googleSubject, true);
+  const gate = defaultEngineAlgorithms.fitnessProfile.assertReady(runs);
   if (!gate.ok) {
     throw Object.assign(new Error(gate.message), { status: 400 });
   }
 
-  const currentPaceSecPerKm = estimateCurrentPaceSecPerKm(runs);
+  const currentPaceSecPerKm = defaultEngineAlgorithms.fitnessProfile.estimateCurrentPace(runs);
   if (currentPaceSecPerKm == null) {
     throw Object.assign(new Error('Could not read pace from your last 3 runs'), { status: 400 });
   }
 
   const daysRemaining = daysUntilRace;
   const longestRunKm = longestFromRuns(runs);
-  const goalCheck = assertGoalFeasible({
+  const goalCheck = defaultEngineAlgorithms.goalFeasibility.evaluate({
     raceDistanceKm: input.raceDistanceKm,
     raceGoalTimeSec: input.raceGoalTimeSec,
     targetDate: input.targetDate,
@@ -442,9 +414,14 @@ export async function createPlan(
     input.raceGoalTimeSec,
     currentPaceSecPerKm,
   );
-  const fitnessAssess = assessFitness(runs, seedBands, input.raceDistanceKm, trainingDays);
+  const fitnessAssess = defaultEngineAlgorithms.fitnessProfile.assess(
+    runs,
+    seedBands,
+    input.raceDistanceKm,
+    trainingDays,
+  );
 
-  const progression = buildWeekTowardGoal({
+  const progression = defaultEngineAlgorithms.progression.buildWeek({
     currentPaceSecPerKm,
     longestRunKm: fitnessAssess.longestRunKm,
     typicalSessionKm: fitnessAssess.typicalSessionKm,
@@ -455,13 +432,13 @@ export async function createPlan(
     startingDaysToRace: daysRemaining,
     startingPaceSecPerKm: currentPaceSecPerKm,
     readiness: fitnessAssess.readiness,
-    focus: resolveProgressionFocus(0),
+    focus: defaultEngineAlgorithms.progression.resolveFocus(0),
     previousVolumeBaselineKm: fitnessAssess.volumeBaselineKm,
     previousPaceBlend: 0,
   });
 
   const weekOf = mondayOf();
-  const week = buildWeeklyPlan({
+  const week = defaultEngineAlgorithms.weeklyStructure.build({
     weekOf,
     weeklyKm: progression.weeklyKm,
     trainingDays,
@@ -571,7 +548,7 @@ export async function syncPlanWithGarmin(googleSubject: string): Promise<Trainin
   if (!state.activePlan) return null;
 
   try {
-    const runs = await loadRecentGarminRuns(googleSubject, false);
+    const runs = await loadFitnessRuns(googleSubject, false);
     state.activePlan = rollWeekForward(state.activePlan, state);
     state.activePlan = mapRunsOntoThisWeek(state.activePlan, runs, state);
     applyDayStatuses(state.activePlan);
@@ -637,8 +614,11 @@ function evaluateAndAdapt(state: PlanState, input: EvaluateRunInput): {
     });
   }
 
-  const score = scoreSession(matched, run);
-  const fatigueDetected = detectFatigue([...state.recentSignals, score.signal]);
+  const score = defaultEngineAlgorithms.runEvaluation.score(matched, run);
+  const fatigueDetected = defaultEngineAlgorithms.runEvaluation.detectFatigue([
+    ...state.recentSignals,
+    score.signal,
+  ]);
 
   const { plan: adapted, entry } = applyProgressiveAdaptation(
     {
@@ -658,6 +638,7 @@ function evaluateAndAdapt(state: PlanState, input: EvaluateRunInput): {
     },
     score,
     state.recentSignals,
+    (input) => defaultEngineAlgorithms.weeklyStructure.build(input),
   );
 
   state.activePlan = {

@@ -105,6 +105,7 @@ export function GarminRuns() {
         </div>
         <nav className="dash__nav">
           <Link to="/">Dashboard</Link>
+          <Link to="/fitness">Fitness</Link>
           <Link to="/runs" aria-current="page">
             Garmin runs
           </Link>

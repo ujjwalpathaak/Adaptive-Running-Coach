@@ -1,5 +1,6 @@
 import { phaseFocus, phaseVolumeFactor } from './phases.js';
 import { buildExpectation, buildPrescription } from './templates.js';
+import type { WorkoutTypeAlgorithm } from './strategies.js';
 import type { EngineSession, PaceBands, SessionType, TrainingPhase } from './types.js';
 
 const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
@@ -118,7 +119,21 @@ function enforceDistanceFloors(
   return out;
 }
 
-export function buildWeeklyPlan(input: WeeklyBuildInput): WeeklyBuildResult {
+export function buildWeeklyPlan(
+  input: WeeklyBuildInput,
+  workoutTypes?: WorkoutTypeAlgorithm,
+): WeeklyBuildResult {
+  const prescriptionFor = (
+    type: SessionType,
+    distanceKm: number | null,
+  ) =>
+    workoutTypes?.buildPrescription(type, distanceKm, input.phase, input.paces) ??
+    buildPrescription(type, distanceKm, input.phase, input.paces);
+  const expectationFor = (
+    type: SessionType,
+    prescription: ReturnType<typeof buildPrescription>,
+  ) => workoutTypes?.buildExpectation(type, prescription) ?? buildExpectation(type, prescription);
+
   let distances = splitDistances(input.weeklyKm, input.trainingDays, input.phase);
   const minLongKm = input.minLongKm ?? 0;
   const minEasyKm = input.minEasyKm ?? 0;
@@ -138,7 +153,7 @@ export function buildWeeklyPlan(input: WeeklyBuildInput): WeeklyBuildResult {
 
   const qualityDayIndex =
     input.trainingDays >= 3
-      ? dayIndexes[Math.max(0, Math.floor(dayIndexes.length / 2) - (dayIndexes.length > 3 ? 1 : 0))]
+      ? dayIndexes[input.trainingDays - 2]
       : -1;
 
   const sessions: EngineSession[] = WEEK_DAYS.map((day, index) => {
@@ -146,7 +161,7 @@ export function buildWeeklyPlan(input: WeeklyBuildInput): WeeklyBuildResult {
     const distanceKm = byDay.get(index) ?? null;
 
     if (distanceKm == null) {
-      const prescription = buildPrescription('rest', null, input.phase, input.paces);
+      const prescription = prescriptionFor('rest', null);
       return {
         id: `ses-${input.weekOf}-${index + 1}`,
         day,
@@ -159,7 +174,7 @@ export function buildWeeklyPlan(input: WeeklyBuildInput): WeeklyBuildResult {
         completed: false,
         status: 'scheduled',
         prescription,
-        expectation: buildExpectation('rest', prescription),
+        expectation: expectationFor('rest', prescription),
         linkedActivityId: null,
         lastSignal: null,
         lastScoreSummary: null,
@@ -169,7 +184,7 @@ export function buildWeeklyPlan(input: WeeklyBuildInput): WeeklyBuildResult {
     }
 
     const type = classify(distanceKm, maxDistance, index === qualityDayIndex, input.trainingDays);
-    const prescription = buildPrescription(type, distanceKm, input.phase, input.paces);
+    const prescription = prescriptionFor(type, distanceKm);
     const centerPace =
       type === 'easy'
         ? (input.paces.easy.minSecPerKm + input.paces.easy.maxSecPerKm) / 2
@@ -191,7 +206,7 @@ export function buildWeeklyPlan(input: WeeklyBuildInput): WeeklyBuildResult {
       completed: false,
       status: 'scheduled',
       prescription,
-      expectation: buildExpectation(type, prescription),
+      expectation: expectationFor(type, prescription),
       linkedActivityId: null,
       lastSignal: null,
       lastScoreSummary: null,

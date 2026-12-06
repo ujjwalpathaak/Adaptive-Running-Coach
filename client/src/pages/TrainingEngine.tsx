@@ -46,6 +46,7 @@ export function TrainingEngine() {
         </div>
         <nav className="dash__nav" aria-label="Main navigation">
           <Link to="/">Dashboard</Link>
+          <Link to="/fitness">Fitness</Link>
           <Link to="/runs">Garmin runs</Link>
           <Link to="/engine" aria-current="page">
             Engine

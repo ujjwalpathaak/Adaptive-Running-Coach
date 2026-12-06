@@ -18,6 +18,7 @@ import {
   createPlanController,
   endPlanController,
   evaluatePlanRunController,
+  getFitnessProfileController,
   getCurrentPlanController,
 } from "../controllers/planController.js";
 import { getCacheMode } from "../helpers/redisCache.js";
@@ -48,6 +49,7 @@ apiRouter.delete("/garmin/connection", disconnectGarminController);
 apiRouter.get("/garmin/runs", getGarminRunsController);
 apiRouter.get("/garmin/runs/:id", getGarminRunDetailController);
 apiRouter.post("/garmin/cache/clear", clearGarminCacheController);
+apiRouter.get("/fitness/profile", getFitnessProfileController);
 apiRouter.get("/plan/current", getCurrentPlanController);
 apiRouter.post("/plan", createPlanController);
 apiRouter.post("/plan/end", endPlanController);

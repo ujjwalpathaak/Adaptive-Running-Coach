@@ -1,0 +1,137 @@
+.fitness {
+  max-width: 52rem;
+  margin: 0 auto;
+}
+
+.fitness h1 {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 4vw, 2.5rem);
+  letter-spacing: -0.03em;
+}
+
+.fitness h2 {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.fitness__intro,
+.fitness__status p,
+.fitness__projections p {
+  color: var(--color-sage);
+  line-height: 1.55;
+}
+
+.fitness__status,
+.fitness__runs,
+.fitness__summary,
+.fitness__projections {
+  margin-top: 1.5rem;
+  padding: 1.25rem;
+  border: 1px solid rgba(232, 240, 235, 0.14);
+  border-radius: 8px;
+  background: rgba(232, 240, 235, 0.035);
+}
+
+.fitness__count {
+  font-weight: 700;
+  color: var(--color-fog) !important;
+}
+
+.fitness__refresh {
+  margin-left: 0.75rem;
+}
+
+.fitness .btn--secondary {
+  border: 1px solid rgba(232, 240, 235, 0.3);
+  background: transparent;
+  color: var(--color-fog);
+}
+
+.fitness .btn--secondary:hover:not(:disabled) {
+  background: rgba(232, 240, 235, 0.08);
+}
+
+.fitness__runs ul {
+  display: grid;
+  gap: 0.7rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.fitness__runs li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) repeat(3, auto);
+  gap: 1rem;
+  align-items: center;
+  color: var(--color-mist);
+}
+
+.fitness__runs a {
+  color: var(--color-fog);
+}
+
+.fitness__summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+}
+
+.fitness__summary dt {
+  color: var(--color-sage);
+  font-size: 0.85rem;
+}
+
+.fitness__summary dd {
+  margin: 0.35rem 0 0;
+  color: var(--color-fog);
+  font-weight: 700;
+}
+
+.fitness__table-wrap {
+  overflow-x: auto;
+}
+
+.fitness table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.fitness th,
+.fitness td {
+  padding: 0.7rem 0.5rem;
+  border-bottom: 1px solid rgba(232, 240, 235, 0.12);
+}
+
+.fitness thead th {
+  color: var(--color-sage);
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.fitness tbody th {
+  color: var(--color-fog);
+  font-weight: 600;
+}
+
+.fitness td {
+  color: var(--color-mist);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 600px) {
+  .fitness__runs li {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.4rem 0.75rem;
+  }
+
+  .fitness__refresh {
+    display: block;
+    margin: 0.8rem 0 0;
+  }
+}

@@ -156,6 +156,43 @@ export interface CreatePlanInput {
   trainingDaysPerWeek: number
 }
 
+export interface FitnessRunSummary {
+  id: string
+  startTime: string
+  distanceKm: number
+  durationSec: number
+  paceSecPerKm: number
+}
+
+export interface ProjectedRaceTime {
+  label: string
+  distanceKm: number
+  timeSec: number
+}
+
+export interface FitnessProfile {
+  algorithmId: string
+  projectionAlgorithmId: string
+  assessedAt: string
+  currentPaceSecPerKm: number
+  longestRunKm: number
+  typicalSessionKm: number
+  qualifyingRunIds: string[]
+  projections: ProjectedRaceTime[]
+  confidence: 'low'
+  projectionNote: string
+}
+
+export interface FitnessCheckResponse {
+  garminConnected: boolean
+  ready: boolean
+  blocker: string | null
+  qualifyingRunCount: number
+  requiredRunCount: number
+  qualifyingRuns: FitnessRunSummary[]
+  profile: FitnessProfile | null
+}
+
 export interface SessionScore {
   sessionId: string
   activityId: string

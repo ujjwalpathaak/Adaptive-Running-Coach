@@ -6,6 +6,7 @@ import {
   optionalDateTime,
   optionalFiniteNumber,
   optionalString,
+  parseRefreshFlag,
   requireFiniteNumber,
   requireIsoDate,
   requireObject,
@@ -18,6 +19,23 @@ import {
   evaluateRun,
   getCurrentPlan,
 } from '../service/planService.js';
+import { getFitnessCheck } from '../service/fitnessProfileService.js';
+import { ensureAthleteProfile } from '../service/athleteService.js';
+
+export async function getFitnessProfileController(req: Request, res: Response): Promise<void> {
+  try {
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
+    const googleName =
+      typeof res.locals.googleName === 'string' && res.locals.googleName.trim()
+        ? res.locals.googleName
+        : 'Runner';
+    await ensureAthleteProfile(googleSubject, googleName);
+    const refresh = parseRefreshFlag(req.query.refresh);
+    res.json(await getFitnessCheck(googleSubject, refresh));
+  } catch (err) {
+    sendError(res, err);
+  }
+}
 
 export async function getCurrentPlanController(_req: Request, res: Response): Promise<void> {
   try {

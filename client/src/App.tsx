@@ -3,6 +3,8 @@ import { AuthProvider } from './AuthProvider'
 import { useAuth } from './authContext'
 import { GoogleSignIn } from './GoogleSignIn'
 import { Dashboard } from './pages/Dashboard'
+import { FitnessCheck } from './pages/FitnessCheck'
+import { FitnessGate } from './FitnessGate'
 import { GarminRunDetailPage } from './pages/GarminRunDetail'
 import { GarminRuns } from './pages/GarminRuns'
 import { TrainingEngine } from './pages/TrainingEngine'
@@ -29,7 +31,8 @@ function AuthenticatedApp() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<Dashboard />} />
+        <Route path="/" element={<FitnessGate><Dashboard /></FitnessGate>} />
+        <Route path="/fitness" element={<FitnessCheck />} />
         <Route path="/runs" element={<GarminRuns />} />
         <Route path="/runs/:id" element={<GarminRunDetailPage />} />
         <Route path="/engine" element={<TrainingEngine />} />

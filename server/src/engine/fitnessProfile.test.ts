@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildFitnessProfile, PaceExtrapolationAlgorithm } from './fitnessProfile.js';
+import type { GarminRunRow } from '../models/garmin.js';
+
+function run(id: string, startTime: string, distanceKm: number, pace: number): GarminRunRow {
+  return {
+    id,
+    name: `Run ${id}`,
+    startTime,
+    distanceKm,
+    durationSec: 30 * 60,
+    avgPaceSecPerKm: pace,
+    avgHr: null,
+    activityType: 'running',
+  };
+}
+
+const projection = new PaceExtrapolationAlgorithm();
+
+test('fitness profile stays blocked until three qualifying runs exist', () => {
+  const result = buildFitnessProfile(
+    [
+      run('1', '2026-01-03T08:00:00Z', 5, 300),
+      run('2', '2026-01-02T08:00:00Z', 6, 330),
+    ],
+    projection,
+    'test-profile',
+  );
+
+  assert.equal(result.ready, false);
+  assert.equal(result.qualifyingRunCount, 2);
+  assert.equal(result.requiredRunCount, 3);
+  assert.match(result.blocker ?? '', /add 1 more/i);
+  assert.equal(result.profile, null);
+});
+
+test('fitness profile uses median pace and produces pace-based estimates for all target distances', () => {
+  const result = buildFitnessProfile(
+    [
+      run('newest', '2026-01-03T08:00:00Z', 10, 360),
+      run('middle', '2026-01-02T08:00:00Z', 8, 330),
+      run('oldest', '2026-01-01T08:00:00Z', 5, 300),
+    ],
+    projection,
+    'test-profile',
+  );
+
+  assert.equal(result.ready, true);
+  assert.equal(result.blocker, null);
+  assert.equal(result.profile?.currentPaceSecPerKm, 330);
+  assert.equal(result.profile?.longestRunKm, 10);
+  assert.equal(result.profile?.typicalSessionKm, 6.5);
+  assert.deepEqual(
+    result.profile?.projections.map(({ label, timeSec }) => [label, timeSec]),
+    [
+      ['5 km', 1650],
+      ['10 km', 3300],
+      ['15 km', 4950],
+      ['Half marathon', 6962],
+      ['Marathon', 13924],
+    ],
+  );
+  assert.equal(result.profile?.confidence, 'low');
+});

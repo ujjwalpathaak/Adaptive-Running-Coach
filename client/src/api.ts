@@ -3,6 +3,7 @@ import type {
   Athlete,
   CreatePlanInput,
   EvaluateResult,
+  FitnessCheckResponse,
   GarminConnectionStatus,
   GarminRunDetail,
   GarminRunsResponse,
@@ -60,6 +61,8 @@ export const api = {
     request<{ signedOut: true }>('/api/auth/session', { method: 'DELETE' }),
   getAthlete: () => request<Athlete>('/api/athlete'),
   getActivities: () => request<Activity[]>('/api/activities'),
+  getFitnessProfile: (refresh = false) =>
+    request<FitnessCheckResponse>(`/api/fitness/profile${refresh ? '?refresh=1' : ''}`),
   getCurrentPlan: () => request<{ plan: TrainingPlan | null }>('/api/plan/current'),
   createPlan: (input: CreatePlanInput) =>
     request<TrainingPlan>('/api/plan', {

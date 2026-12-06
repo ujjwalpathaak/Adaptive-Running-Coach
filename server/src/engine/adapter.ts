@@ -1,5 +1,6 @@
 import { resolvePhase, daysToRace } from './phases.js';
 import { buildWeeklyPlan, targetWeeklyKm } from './weeklyBuilder.js';
+import type { WeeklyBuildInput, WeeklyBuildResult } from './weeklyBuilder.js';
 import type {
   AdaptationAuditEntry,
   EngineSession,
@@ -61,6 +62,7 @@ export function applyProgressiveAdaptation(
   plan: ProgressivePlanMutable,
   score: SessionScore,
   recentSignals: PerformanceSignal[],
+  buildWeek: (input: WeeklyBuildInput) => WeeklyBuildResult = buildWeeklyPlan,
 ): { plan: ProgressivePlanMutable; entry: AdaptationAuditEntry } {
   const mutations: string[] = [];
   const next: ProgressivePlanMutable = {
@@ -122,7 +124,7 @@ export function applyProgressiveAdaptation(
     const deloadKm = round1(Math.max(next.volumeBaselineKm * 0.7, before * 0.78));
     next.weeklyMileageTargetKm = deloadKm;
     next.volumeBaselineKm = round1(Math.min(next.volumeBaselineKm, deloadKm / 0.9));
-    rebuildWeek(next);
+    rebuildWeek(next, false, buildWeek);
     softenUpcomingQuality(next, 0.85, mutations);
     mutations.push(`Deload weekly volume ${before} → ${deloadKm} km`);
     next.fatigueStreak = 0;
@@ -137,7 +139,7 @@ export function applyProgressiveAdaptation(
       if (bumped > before) {
         next.weeklyMileageTargetKm = bumped;
         next.volumeBaselineKm = round1(Math.max(next.volumeBaselineKm, bumped / phaseVolumeSafe(next.phase)));
-        rebuildWeek(next, /*preserveCompleted*/ true);
+        rebuildWeek(next, true, buildWeek);
         mutations.push(`Progressive volume ${before} → ${bumped} km (+${Math.round(bump * 100)}%)`);
         summary = `${score.summary} → next week volume nudged up`;
       } else {
@@ -186,7 +188,11 @@ function phaseVolumeSafe(phase: TrainingPhase): number {
   }
 }
 
-function rebuildWeek(plan: ProgressivePlanMutable, preserveCompleted = false) {
+function rebuildWeek(
+  plan: ProgressivePlanMutable,
+  preserveCompleted = false,
+  buildWeek: (input: WeeklyBuildInput) => WeeklyBuildResult = buildWeeklyPlan,
+) {
   // Soft floors from current week sessions so mid-week rebuilds don't collapse distances
   const longs = plan.sessions.filter((s) => s.type === 'long' && s.distanceKm != null);
   const easies = plan.sessions.filter(
@@ -198,7 +204,7 @@ function rebuildWeek(plan: ProgressivePlanMutable, preserveCompleted = false) {
       ? Math.min(...easies.map((s) => s.distanceKm as number))
       : 0;
 
-  const built = buildWeeklyPlan({
+  const built = buildWeek({
     weekOf: plan.weekOf,
     weeklyKm: plan.weeklyMileageTargetKm,
     trainingDays: plan.trainingDaysPerWeek,

@@ -1,0 +1,59 @@
+import { FITNESS_WINDOW_DAYS } from '../engine/fitness.js';
+import { defaultEngineAlgorithms } from '../engine/strategies.js';
+import type { FitnessProfileResult } from '../engine/fitnessProfile.js';
+import type { GarminRunRow } from '../models/garmin.js';
+import { getRuns, isGarminServiceConfigured } from './garminService.js';
+
+const FITNESS_LOOKBACK_DAYS = Math.max(90, FITNESS_WINDOW_DAYS + 2);
+
+function isoDateDaysAgo(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() - days);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export async function loadFitnessRuns(
+  googleSubject: string,
+  refresh = false,
+): Promise<GarminRunRow[]> {
+  const { runs } = await getRuns(googleSubject, {
+    startDate: isoDateDaysAgo(FITNESS_LOOKBACK_DAYS),
+    limit: 80,
+    refresh,
+  });
+  return runs;
+}
+
+export interface FitnessCheckResponse extends FitnessProfileResult {
+  garminConnected: boolean;
+}
+
+export async function getFitnessCheck(
+  googleSubject: string,
+  refresh = false,
+): Promise<FitnessCheckResponse> {
+  const garminConnected = await isGarminServiceConfigured(googleSubject);
+  if (!garminConnected) {
+    return {
+      garminConnected: false,
+      ready: false,
+      blocker: 'Connect your Garmin Personal API key to start the fitness check.',
+      qualifyingRunCount: 0,
+      requiredRunCount: 3,
+      qualifyingRuns: [],
+      profile: null,
+    };
+  }
+
+  const runs = await loadFitnessRuns(googleSubject, refresh);
+  return {
+    garminConnected: true,
+    ...defaultEngineAlgorithms.fitnessProfile.buildProfile(
+      runs,
+      defaultEngineAlgorithms.raceTimeProjection,
+    ),
+  };
+}
