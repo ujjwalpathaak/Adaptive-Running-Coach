@@ -10,21 +10,33 @@ const LIST_TTL_SEC = Number(process.env.GARMIN_CACHE_TTL_SEC ?? 15 * 60);
 const DETAIL_TTL_SEC = Number(process.env.GARMIN_DETAIL_CACHE_TTL_SEC ?? 60 * 60);
 const KEY_PREFIX = 'garmin:';
 
-function listKey(startDate?: string, endDate?: string, limit?: number): string {
-  return `${KEY_PREFIX}runs:${startDate ?? 'default'}:${endDate ?? 'default'}:${limit ?? 50}`;
+function athletePrefix(athleteId: string): string {
+  return `${KEY_PREFIX}${athleteId}:`;
 }
 
-function detailKey(id: string): string {
-  return `${KEY_PREFIX}run:${id}`;
+function listKey(
+  athleteId: string,
+  startDate?: string,
+  endDate?: string,
+  limit?: number,
+): string {
+  return `${athletePrefix(athleteId)}runs:${startDate ?? 'default'}:${endDate ?? 'default'}:${limit ?? 50}`;
 }
 
-export async function getCachedGarminRuns(options?: {
+function detailKey(athleteId: string, id: string): string {
+  return `${athletePrefix(athleteId)}run:${id}`;
+}
+
+export async function getCachedGarminRuns(options: {
+  athleteId: string;
+  apiKey: string;
   startDate?: string;
   endDate?: string;
   limit?: number;
   refresh?: boolean;
 }): Promise<{ runs: GarminRunRow[]; cache: 'hit' | 'miss'; store: 'redis' | 'memory' }> {
-  const key = listKey(options?.startDate, options?.endDate, options?.limit);
+  const { athleteId, apiKey } = options;
+  const key = listKey(athleteId, options?.startDate, options?.endDate, options?.limit);
 
   if (!options?.refresh) {
     const cached = await cacheGet<GarminRunRow[]>(key);
@@ -33,16 +45,18 @@ export async function getCachedGarminRuns(options?: {
     }
   }
 
-  const runs = await fetchGarminRuns(options);
+  const runs = await fetchGarminRuns(athleteId, apiKey, options);
   await cacheSet(key, runs, LIST_TTL_SEC);
   return { runs, cache: 'miss', store: getCacheMode() };
 }
 
 export async function getCachedGarminRunDetail(
+  athleteId: string,
+  apiKey: string,
   id: string,
   options?: { refresh?: boolean },
 ): Promise<{ run: GarminRunDetail; cache: 'hit' | 'miss'; store: 'redis' | 'memory' }> {
-  const key = detailKey(id);
+  const key = detailKey(athleteId, id);
 
   if (!options?.refresh) {
     const cached = await cacheGet<GarminRunDetail>(key);
@@ -51,12 +65,14 @@ export async function getCachedGarminRunDetail(
     }
   }
 
-  const run = await fetchGarminRunDetail(id);
+  const run = await fetchGarminRunDetail(athleteId, apiKey, id);
   await cacheSet(key, run, DETAIL_TTL_SEC);
   return { run, cache: 'miss', store: getCacheMode() };
 }
 
-export async function clearGarminCache(): Promise<{ removed: number; store: 'redis' | 'memory' }> {
-  const removed = await cacheDelByPrefix(KEY_PREFIX);
+export async function clearGarminCache(
+  athleteId: string,
+): Promise<{ removed: number; store: 'redis' | 'memory' }> {
+  const removed = await cacheDelByPrefix(athletePrefix(athleteId));
   return { removed, store: getCacheMode() };
 }

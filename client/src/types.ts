@@ -194,6 +194,14 @@ export interface GarminRunsResponse {
   setupUrl?: string
 }
 
+export interface GarminConnectionStatus {
+  configured: boolean
+  connectedAt: string | null
+  program: 'personal'
+  cache: 'redis' | 'memory'
+  docs: string
+}
+
 export interface GarminLap {
   index: number
   distanceKm: number

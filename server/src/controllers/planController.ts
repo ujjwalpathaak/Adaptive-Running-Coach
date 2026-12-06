@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
-import { sendError, sendGarminNotConfigured } from '../helpers/httpErrors.js';
+import { requireGoogleSubject } from '../helpers/authContext.js';
+import { sendError } from '../helpers/httpErrors.js';
 import {
   badRequest,
   optionalDateTime,
@@ -17,11 +18,11 @@ import {
   evaluateRun,
   getCurrentPlan,
 } from '../service/planService.js';
-import { isGarminServiceConfigured } from '../service/garminService.js';
 
 export async function getCurrentPlanController(_req: Request, res: Response): Promise<void> {
   try {
-    const plan = await getCurrentPlan();
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
+    const plan = await getCurrentPlan(googleSubject);
     res.json({ plan });
   } catch (err) {
     sendError(res, err);
@@ -30,6 +31,7 @@ export async function getCurrentPlanController(_req: Request, res: Response): Pr
 
 export async function createPlanController(req: Request, res: Response): Promise<void> {
   try {
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
     const body = requireObject(req.body, 'Request body');
     const input: CreatePlanInput = {
       title: requireString(body.title, 'Plan title'),
@@ -38,7 +40,7 @@ export async function createPlanController(req: Request, res: Response): Promise
       targetDate: requireIsoDate(body.targetDate, 'Target race date'),
       trainingDaysPerWeek: requireFiniteNumber(body.trainingDaysPerWeek, 'Training days'),
     };
-    const plan = await createPlan(input);
+    const plan = await createPlan(googleSubject, input);
     res.status(201).json(plan);
   } catch (err) {
     sendError(res, err);
@@ -47,7 +49,8 @@ export async function createPlanController(req: Request, res: Response): Promise
 
 export function endPlanController(_req: Request, res: Response): void {
   try {
-    const ended = endPlan();
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
+    const ended = endPlan(googleSubject);
     res.json({ ended: true, plan: ended });
   } catch (err) {
     sendError(res, err);
@@ -56,6 +59,7 @@ export function endPlanController(_req: Request, res: Response): void {
 
 export async function evaluatePlanRunController(req: Request, res: Response): Promise<void> {
   try {
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
     const body = requireObject(req.body, 'Request body');
     const activityId = optionalString(body.activityId, 'activityId');
     const distanceKm = optionalFiniteNumber(body.distanceKm, 'distanceKm');
@@ -67,10 +71,6 @@ export async function evaluatePlanRunController(req: Request, res: Response): Pr
     let input: EvaluateRunRequest;
 
     if (activityId && (distanceKm == null || durationSec == null)) {
-      if (!isGarminServiceConfigured()) {
-        sendGarminNotConfigured(res);
-        return;
-      }
       input = { activityId };
     } else {
       input = {
@@ -91,7 +91,7 @@ export async function evaluatePlanRunController(req: Request, res: Response): Pr
       throw badRequest('durationSec is required for a manual run.');
     }
 
-    res.json(await evaluateRun(input));
+    res.json(await evaluateRun(googleSubject, input));
   } catch (err) {
     sendError(res, err);
   }

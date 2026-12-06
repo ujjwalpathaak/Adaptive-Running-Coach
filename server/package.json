@@ -5,13 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts"
+    "start": "tsx src/index.ts",
+    "test": "tsx --test src/helpers/secretEncryption.test.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^18.0.9",
     "express": "^4.21.2",
     "fit-file-parser": "^6.2.7",
+    "google-auth-library": "^11.3.4",
     "ioredis": "^6.0.0",
     "jszip": "^3.10.2",
     "pg": "^8.23.1"

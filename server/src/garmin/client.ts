@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   deriveKmSplitsFromMetrics,
   fetchFitLaps,
@@ -15,43 +16,26 @@ const ACTIVITY_BASE = 'https://personal.connectapi.garmin.com/activity-service/a
 
 interface TokenCache {
   token: string;
+  keyFingerprint: string;
   expiresAtMs: number;
 }
 
-let tokenCache: TokenCache | null = null;
+const tokenCache = new Map<string, TokenCache>();
 
-export function isGarminConfigured(): boolean {
-  return Boolean(process.env.GARMIN_PERSONAL_API_KEY?.trim());
-}
-
-function requireApiKey(): string {
-  const apiKey = process.env.GARMIN_PERSONAL_API_KEY?.trim();
-  if (!apiKey) {
-    throw Object.assign(
-      new Error(
-        'GARMIN_PERSONAL_API_KEY is not set. Create a Personal API key in Garmin Connect and add it to server/.env',
-      ),
-      { status: 503 },
-    );
-  }
-  return apiKey;
-}
-
-async function obtainAccessToken(apiKey: string): Promise<string> {
+async function requestAccessToken(apiKey: string): Promise<string> {
   const now = Date.now();
-  if (tokenCache && tokenCache.expiresAtMs > now + 60_000) {
-    return tokenCache.token;
-  }
-
   const res = await fetch(TOKEN_URL, {
     method: 'POST',
     headers: { Authorization: `ApiKey ${apiKey}` },
   });
 
   if (!res.ok) {
-    const body = await res.text();
     throw Object.assign(
-      new Error(`Garmin token request failed (${res.status}): ${body || res.statusText}`),
+      new Error(
+        res.status === 401 || res.status === 403
+          ? 'Garmin rejected this Personal API key.'
+          : `Garmin token request failed (${res.status}).`,
+      ),
       { status: res.status === 401 || res.status === 403 ? 401 : 502 },
     );
   }
@@ -69,19 +53,59 @@ async function obtainAccessToken(apiKey: string): Promise<string> {
     throw Object.assign(new Error('Garmin token response was empty'), { status: 502 });
   }
 
-  tokenCache = {
-    token,
-    expiresAtMs: now + 23 * 60 * 60 * 1000,
-  };
   return token;
 }
 
-async function garminFetch(path: string, token: string): Promise<{ ok: boolean; status: number; data: unknown }> {
+async function obtainAccessToken(athleteId: string, apiKey: string): Promise<string> {
+  const keyFingerprint = createHash('sha256').update(apiKey).digest('hex');
+  const cached = tokenCache.get(athleteId);
+  if (cached?.keyFingerprint === keyFingerprint && cached.expiresAtMs > Date.now() + 60_000) {
+    return cached.token;
+  }
+
+  let token: string;
+  try {
+    token = await requestAccessToken(apiKey);
+  } catch (err) {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'status' in err &&
+      (err as { status: number }).status === 401
+    ) {
+      throw Object.assign(
+        new Error('Garmin rejected the connected key. Reconnect your Garmin account.'),
+        { status: 502 },
+      );
+    }
+    throw err;
+  }
+  tokenCache.set(athleteId, {
+    token,
+    keyFingerprint,
+    expiresAtMs: Date.now() + 23 * 60 * 60 * 1000,
+  });
+  return token;
+}
+
+export async function verifyGarminApiKey(apiKey: string): Promise<void> {
+  await requestAccessToken(apiKey);
+}
+
+export function clearGarminTokenCache(athleteId: string): void {
+  tokenCache.delete(athleteId);
+}
+
+async function garminFetch(
+  athleteId: string,
+  path: string,
+  token: string,
+): Promise<{ ok: boolean; status: number; data: unknown }> {
   const res = await fetch(path, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (res.status === 401 || res.status === 403) {
-    tokenCache = null;
+    clearGarminTokenCache(athleteId);
   }
   if (!res.ok) {
     return { ok: false, status: res.status, data: null };
@@ -196,19 +220,22 @@ function extractSeries(details: Record<string, unknown> | null): GarminRunDetail
   };
 }
 
-export async function fetchGarminRuns(options?: {
+export async function fetchGarminRuns(
+  athleteId: string,
+  apiKey: string,
+  options?: {
   startDate?: string;
   endDate?: string;
   limit?: number;
-}): Promise<GarminRunRow[]> {
-  const apiKey = requireApiKey();
+  },
+): Promise<GarminRunRow[]> {
   const end = options?.endDate ? new Date(options.endDate) : new Date();
   const start = options?.startDate
     ? new Date(options.startDate)
     : new Date(end.getTime() - 90 * 24 * 60 * 60 * 1000);
   const limit = options?.limit ?? 50;
 
-  const token = await obtainAccessToken(apiKey);
+  const token = await obtainAccessToken(athleteId, apiKey);
   const url = new URL(ACTIVITIES_URL);
   url.searchParams.set('startDate', isoDate(start));
   url.searchParams.set('endDate', isoDate(end));
@@ -220,11 +247,14 @@ export async function fetchGarminRuns(options?: {
   });
 
   if (!res.ok) {
-    if (res.status === 401 || res.status === 403) tokenCache = null;
-    const body = await res.text();
+    if (res.status === 401 || res.status === 403) clearGarminTokenCache(athleteId);
     throw Object.assign(
-      new Error(`Garmin activities request failed (${res.status}): ${body || res.statusText}`),
-      { status: res.status === 401 || res.status === 403 ? 401 : 502 },
+      new Error(
+        res.status === 401 || res.status === 403
+          ? 'Garmin rejected the connected key. Reconnect your Garmin account.'
+          : `Garmin activities request failed (${res.status}).`,
+      ),
+      { status: 502 },
     );
   }
 
@@ -241,23 +271,27 @@ export async function fetchGarminRuns(options?: {
     .sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
 }
 
-export async function fetchGarminRunDetail(activityId: string): Promise<GarminRunDetail> {
-  const apiKey = requireApiKey();
-  const token = await obtainAccessToken(apiKey);
+export async function fetchGarminRunDetail(
+  athleteId: string,
+  apiKey: string,
+  activityId: string,
+): Promise<GarminRunDetail> {
+  const token = await obtainAccessToken(athleteId, apiKey);
   const id = encodeURIComponent(activityId);
 
   const [activityRes, detailsRes, workoutsRes, splitsRes, weatherRes, hrZonesRes, gearRes, fitLapsResult] =
     await Promise.all([
-      garminFetch(`${ACTIVITY_BASE}/${id}`, token),
+      garminFetch(athleteId, `${ACTIVITY_BASE}/${id}`, token),
       garminFetch(
+        athleteId,
         `${ACTIVITY_BASE}/${id}/details?maxChartSize=5000&maxPolylineSize=4000`,
         token,
       ),
-      garminFetch(`${ACTIVITY_BASE}/${id}/workouts`, token),
-      garminFetch(`${ACTIVITY_BASE}/${id}/splits`, token),
-      garminFetch(`${ACTIVITY_BASE}/${id}/weather`, token),
-      garminFetch(`${ACTIVITY_BASE}/${id}/hrTimeInZones`, token),
-      garminFetch(`${ACTIVITY_BASE}/${id}/gear`, token),
+      garminFetch(athleteId, `${ACTIVITY_BASE}/${id}/workouts`, token),
+      garminFetch(athleteId, `${ACTIVITY_BASE}/${id}/splits`, token),
+      garminFetch(athleteId, `${ACTIVITY_BASE}/${id}/weather`, token),
+      garminFetch(athleteId, `${ACTIVITY_BASE}/${id}/hrTimeInZones`, token),
+      garminFetch(athleteId, `${ACTIVITY_BASE}/${id}/gear`, token),
       fetchFitLaps(activityId, token)
         .then((laps) => ({ ok: true as const, laps }))
         .catch((err: unknown) => ({

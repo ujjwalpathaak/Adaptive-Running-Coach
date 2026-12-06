@@ -3,6 +3,8 @@ import { getActivitiesController } from "../controllers/activityController.js";
 import { getAthleteController } from "../controllers/athleteController.js";
 import {
   clearGarminCacheController,
+  connectGarminController,
+  disconnectGarminController,
   getGarminRunDetailController,
   getGarminRunsController,
   getGarminStatusController,
@@ -14,6 +16,7 @@ import {
   getCurrentPlanController,
 } from "../controllers/planController.js";
 import { getCacheMode } from "../helpers/redisCache.js";
+import { requireGoogleAuth } from "../helpers/googleAuth.js";
 
 export const apiRouter = Router();
 
@@ -23,12 +26,17 @@ apiRouter.get("/health", (_req, res) => {
     service: "adaptive-running-coach",
     cache: getCacheMode(),
     engine: { goalModel: "race_pace", adaptationStyle: "progressive" },
+    googleAuthConfigured: Boolean(process.env.GOOGLE_CLIENT_ID?.trim()),
   });
 });
+
+apiRouter.use(requireGoogleAuth);
 
 apiRouter.get("/athlete", getAthleteController);
 apiRouter.get("/activities", getActivitiesController);
 apiRouter.get("/garmin/status", getGarminStatusController);
+apiRouter.put("/garmin/connection", connectGarminController);
+apiRouter.delete("/garmin/connection", disconnectGarminController);
 apiRouter.get("/garmin/runs", getGarminRunsController);
 apiRouter.get("/garmin/runs/:id", getGarminRunDetailController);
 apiRouter.post("/garmin/cache/clear", clearGarminCacheController);

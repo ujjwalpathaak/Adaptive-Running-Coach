@@ -33,7 +33,6 @@ import type { GarminRunRow } from '../models/garmin.js';
 import {
   getEvaluateInputFromRun,
   getRuns,
-  isGarminServiceConfigured,
 } from './garminService.js';
 import type {
   CreatePlanInput,
@@ -42,8 +41,21 @@ import type {
   TrainingPlan,
 } from '../models/plan.js';
 
-let activePlan: TrainingPlan | null = null;
-const recentSignals: PerformanceSignal[] = [];
+interface PlanState {
+  activePlan: TrainingPlan | null;
+  recentSignals: PerformanceSignal[];
+}
+
+const planStates = new Map<string, PlanState>();
+
+function getPlanState(googleSubject: string): PlanState {
+  let state = planStates.get(googleSubject);
+  if (!state) {
+    state = { activePlan: null, recentSignals: [] };
+    planStates.set(googleSubject, state);
+  }
+  return state;
+}
 
 function round1(n: number): number {
   return Math.round(n * 10) / 10;
@@ -85,16 +97,11 @@ function isoDateDaysAgo(days: number): string {
   return `${y}-${m}-${day}`;
 }
 
-async function loadRecentGarminRuns(refresh = false): Promise<GarminRunRow[]> {
-  if (!isGarminServiceConfigured()) {
-    throw Object.assign(
-      new Error(
-        'GARMIN_PERSONAL_API_KEY is not set. Connect Garmin to assess fitness and sync runs.',
-      ),
-      { status: 503 },
-    );
-  }
-  const { runs } = await getRuns({
+async function loadRecentGarminRuns(
+  googleSubject: string,
+  refresh = false,
+): Promise<GarminRunRow[]> {
+  const { runs } = await getRuns(googleSubject, {
     // Wide enough window to find last 3 qualifying runs for calibration
     startDate: isoDateDaysAgo(Math.max(90, FITNESS_WINDOW_DAYS + 2)),
     limit: 80,
@@ -172,7 +179,11 @@ function attachExtra(plan: TrainingPlan, run: GarminRunRow): boolean {
  * Map Garmin runs onto this week's days only. Outside the week → ignore (do not add).
  * Matching planned session → score/complete; else → Extra on that day.
  */
-function mapRunsOntoThisWeek(plan: TrainingPlan, runs: GarminRunRow[]): TrainingPlan {
+function mapRunsOntoThisWeek(
+  plan: TrainingPlan,
+  runs: GarminRunRow[],
+  state: PlanState,
+): TrainingPlan {
   const dates = weekDateSet(plan.weekOf);
   const inWeek = runs
     .filter((r) => dates.has(dayStamp(r.startTime)))
@@ -181,11 +192,11 @@ function mapRunsOntoThisWeek(plan: TrainingPlan, runs: GarminRunRow[]): Training
 
   let current = plan;
   for (const run of inWeek) {
-    activePlan = current;
+    state.activePlan = current;
     const actual = runToActual(run);
     const matched = matchRunToSession(current.sessions, actual);
     if (matched) {
-      evaluateAndAdapt({
+      evaluateAndAdapt(state, {
         activityId: actual.activityId,
         startTime: actual.startTime,
         distanceKm: actual.distanceKm,
@@ -193,7 +204,7 @@ function mapRunsOntoThisWeek(plan: TrainingPlan, runs: GarminRunRow[]): Training
         avgPaceSecPerKm: actual.avgPaceSecPerKm,
         avgHr: actual.avgHr,
       });
-      current = activePlan!;
+      current = state.activePlan!;
     } else {
       attachExtra(current, run);
       current.currentWeeklyMileageKm = recomputeCompletedKm(current);
@@ -235,14 +246,14 @@ function readinessFromSignals(signals: PerformanceSignal[]): FitnessReadiness {
   return 'hold';
 }
 
-function rollWeekForward(plan: TrainingPlan): TrainingPlan {
+function rollWeekForward(plan: TrainingPlan, state: PlanState): TrainingPlan {
   const thisMonday = mondayOf();
   if (plan.weekOf >= thisMonday) return plan;
 
   const weekSignals = plan.sessions
     .map((s) => s.lastSignal)
     .filter((s): s is PerformanceSignal => s != null);
-  const readiness = readinessFromSignals([...recentSignals, ...weekSignals]);
+  const readiness = readinessFromSignals([...state.recentSignals, ...weekSignals]);
 
   const daysRemaining = daysToRace(plan.targetDate);
   const startingPace =
@@ -338,17 +349,21 @@ function rollWeekForward(plan: TrainingPlan): TrainingPlan {
   };
 }
 
-export async function getCurrentPlan(): Promise<TrainingPlan | null> {
-  if (!activePlan) return null;
-  return syncPlanWithGarmin();
+export async function getCurrentPlan(googleSubject: string): Promise<TrainingPlan | null> {
+  if (!planStates.get(googleSubject)?.activePlan) return null;
+  return syncPlanWithGarmin(googleSubject);
 }
 
-export function getRecentSignals(): PerformanceSignal[] {
-  return [...recentSignals];
+export function getRecentSignals(googleSubject: string): PerformanceSignal[] {
+  return [...(planStates.get(googleSubject)?.recentSignals ?? [])];
 }
 
-export async function createPlan(input: CreatePlanInput): Promise<TrainingPlan> {
-  if (activePlan) {
+export async function createPlan(
+  googleSubject: string,
+  input: CreatePlanInput,
+): Promise<TrainingPlan> {
+  const state = getPlanState(googleSubject);
+  if (state.activePlan) {
     throw Object.assign(new Error('An active plan already exists. End it before creating another.'), {
       status: 409,
     });
@@ -395,7 +410,7 @@ export async function createPlan(input: CreatePlanInput): Promise<TrainingPlan> 
     );
   }
 
-  const runs = await loadRecentGarminRuns(true);
+  const runs = await loadRecentGarminRuns(googleSubject, true);
   const gate = assertFitnessReady(runs);
   if (!gate.ok) {
     throw Object.assign(new Error(gate.message), { status: 400 });
@@ -458,7 +473,7 @@ export async function createPlan(input: CreatePlanInput): Promise<TrainingPlan> 
 
   const newest = newestRun(runsInWindow(runs));
 
-  activePlan = {
+  state.activePlan = {
     id: `plan-${Date.now()}`,
     status: 'active',
     createdAt: new Date().toISOString(),
@@ -502,35 +517,36 @@ export async function createPlan(input: CreatePlanInput): Promise<TrainingPlan> 
     progressionFocus: progression.focus,
   };
 
-  recentSignals.length = 0;
+  state.recentSignals.length = 0;
   // Map only runs that fall inside this calendar week onto their days
-  activePlan = mapRunsOntoThisWeek(activePlan, runs);
-  applyDayStatuses(activePlan);
-  activePlan.currentWeeklyMileageKm = recomputeCompletedKm(activePlan);
+  state.activePlan = mapRunsOntoThisWeek(state.activePlan, runs, state);
+  applyDayStatuses(state.activePlan);
+  state.activePlan.currentWeeklyMileageKm = recomputeCompletedKm(state.activePlan);
   if (newest) {
-    activePlan.syncCursor = {
+    state.activePlan.syncCursor = {
       activityId: newest.id,
       startTime: newest.startTime,
     };
   }
-  return activePlan;
+  return state.activePlan;
 }
 
-export function endPlan(): TrainingPlan {
-  if (!activePlan) {
+export function endPlan(googleSubject: string): TrainingPlan {
+  const state = getPlanState(googleSubject);
+  if (!state.activePlan) {
     throw Object.assign(new Error('No active plan to end'), { status: 404 });
   }
-  const ended = activePlan;
-  activePlan = null;
-  recentSignals.length = 0;
+  const ended = state.activePlan;
+  planStates.delete(googleSubject);
   return ended;
 }
 
-export async function evaluateRun(request: EvaluateRunRequest) {
+export async function evaluateRun(googleSubject: string, request: EvaluateRunRequest) {
+  const state = getPlanState(googleSubject);
   let input: EvaluateRunInput;
 
   if (request.activityId && (request.distanceKm == null || request.durationSec == null)) {
-    input = await getEvaluateInputFromRun(request.activityId);
+    input = await getEvaluateInputFromRun(googleSubject, request.activityId);
   } else {
     input = {
       activityId: request.activityId ?? `manual-${Date.now()}`,
@@ -543,26 +559,27 @@ export async function evaluateRun(request: EvaluateRunRequest) {
     };
   }
 
-  return evaluateAndAdapt(input);
+  return evaluateAndAdapt(state, input);
 }
 
 /**
  * Dashboard open: map new/unseen Garmin runs onto this week only, then Monday roll if needed.
  * Runs outside the current week are not added to the board.
  */
-export async function syncPlanWithGarmin(): Promise<TrainingPlan | null> {
-  if (!activePlan) return null;
+export async function syncPlanWithGarmin(googleSubject: string): Promise<TrainingPlan | null> {
+  const state = getPlanState(googleSubject);
+  if (!state.activePlan) return null;
 
   try {
-    const runs = await loadRecentGarminRuns(false);
-    activePlan = rollWeekForward(activePlan);
-    activePlan = mapRunsOntoThisWeek(activePlan, runs);
-    applyDayStatuses(activePlan);
-    activePlan.currentWeeklyMileageKm = recomputeCompletedKm(activePlan);
+    const runs = await loadRecentGarminRuns(googleSubject, false);
+    state.activePlan = rollWeekForward(state.activePlan, state);
+    state.activePlan = mapRunsOntoThisWeek(state.activePlan, runs, state);
+    applyDayStatuses(state.activePlan);
+    state.activePlan.currentWeeklyMileageKm = recomputeCompletedKm(state.activePlan);
 
     const newest = newestRun(runs);
     if (newest) {
-      activePlan.syncCursor = {
+      state.activePlan.syncCursor = {
         activityId: newest.id,
         startTime: newest.startTime,
       };
@@ -574,23 +591,23 @@ export async function syncPlanWithGarmin(): Promise<TrainingPlan | null> {
       'status' in err &&
       (err as { status: number }).status === 503
     ) {
-      activePlan = rollWeekForward(activePlan);
-      applyDayStatuses(activePlan);
+      state.activePlan = rollWeekForward(state.activePlan, state);
+      applyDayStatuses(state.activePlan);
     } else {
       throw err;
     }
   }
 
-  return activePlan;
+  return state.activePlan;
 }
 
-export function evaluateAndAdapt(input: EvaluateRunInput): {
+function evaluateAndAdapt(state: PlanState, input: EvaluateRunInput): {
   plan: TrainingPlan;
   score: SessionScore;
   matchedSessionId: string;
   fatigueDetected: boolean;
 } {
-  if (!activePlan) {
+  if (!state.activePlan) {
     throw Object.assign(new Error('No active plan'), { status: 404 });
   }
 
@@ -613,7 +630,7 @@ export function evaluateAndAdapt(input: EvaluateRunInput): {
     throw Object.assign(new Error('Run distance and duration must be positive'), { status: 400 });
   }
 
-  const matched = matchRunToSession(activePlan.sessions, run);
+  const matched = matchRunToSession(state.activePlan.sessions, run);
   if (!matched) {
     throw Object.assign(new Error('No runnable session available to match this run'), {
       status: 400,
@@ -621,42 +638,42 @@ export function evaluateAndAdapt(input: EvaluateRunInput): {
   }
 
   const score = scoreSession(matched, run);
-  const fatigueDetected = detectFatigue([...recentSignals, score.signal]);
+  const fatigueDetected = detectFatigue([...state.recentSignals, score.signal]);
 
   const { plan: adapted, entry } = applyProgressiveAdaptation(
     {
-      targetDate: activePlan.targetDate,
-      trainingDaysPerWeek: activePlan.trainingDaysPerWeek,
-      weeklyMileageTargetKm: activePlan.weeklyMileageTargetKm,
-      volumeBaselineKm: activePlan.volumeBaselineKm,
-      phase: activePlan.phase,
-      daysToRace: activePlan.daysToRace,
-      paceBands: activePlan.paceBands,
-      progressiveStreak: activePlan.progressiveStreak,
-      fatigueStreak: activePlan.fatigueStreak,
-      weekOf: activePlan.weekOf,
-      focus: activePlan.focus,
-      sessions: activePlan.sessions,
-      audits: activePlan.audits,
+      targetDate: state.activePlan.targetDate,
+      trainingDaysPerWeek: state.activePlan.trainingDaysPerWeek,
+      weeklyMileageTargetKm: state.activePlan.weeklyMileageTargetKm,
+      volumeBaselineKm: state.activePlan.volumeBaselineKm,
+      phase: state.activePlan.phase,
+      daysToRace: state.activePlan.daysToRace,
+      paceBands: state.activePlan.paceBands,
+      progressiveStreak: state.activePlan.progressiveStreak,
+      fatigueStreak: state.activePlan.fatigueStreak,
+      weekOf: state.activePlan.weekOf,
+      focus: state.activePlan.focus,
+      sessions: state.activePlan.sessions,
+      audits: state.activePlan.audits,
     },
     score,
-    recentSignals,
+    state.recentSignals,
   );
 
-  activePlan = {
-    ...activePlan,
+  state.activePlan = {
+    ...state.activePlan,
     ...adapted,
-    currentWeeklyMileageKm: recomputeCompletedKm({ ...activePlan, ...adapted }),
-    audits: [entry, ...activePlan.audits.filter((a) => a.id !== entry.id)].slice(0, 50),
-    syncCursor: activePlan.syncCursor,
-    fitness: activePlan.fitness,
+    currentWeeklyMileageKm: recomputeCompletedKm({ ...state.activePlan, ...adapted }),
+    audits: [entry, ...state.activePlan.audits.filter((a) => a.id !== entry.id)].slice(0, 50),
+    syncCursor: state.activePlan.syncCursor,
+    fitness: state.activePlan.fitness,
   };
 
-  recentSignals.push(score.signal);
-  if (recentSignals.length > 12) recentSignals.shift();
+  state.recentSignals.push(score.signal);
+  if (state.recentSignals.length > 12) state.recentSignals.shift();
 
   return {
-    plan: activePlan,
+    plan: state.activePlan,
     score,
     matchedSessionId: matched.id,
     fatigueDetected,

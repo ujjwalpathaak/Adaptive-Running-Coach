@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api } from '../api'
+import { SignOutButton } from '../GoogleSignIn'
 import type { GarminRunDetail as GarminRunDetailType } from '../types'
 import { formatDuration, formatPace } from '../utils/format'
 import './Dashboard.css'
@@ -119,6 +120,7 @@ export function GarminRunDetailPage() {
         <nav className="dash__nav">
           <Link to="/">Dashboard</Link>
           <Link to="/runs">Garmin runs</Link>
+          <SignOutButton />
         </nav>
       </header>
 

@@ -19,11 +19,7 @@ async function start() {
     console.log(
       `PostgreSQL: ${isDatabaseConfigured() ? 'DATABASE_URL configured' : 'DATABASE_URL not set'}`,
     );
-    if (!process.env.GARMIN_PERSONAL_API_KEY?.trim()) {
-      console.log(
-        'Garmin: GARMIN_PERSONAL_API_KEY not set — /api/garmin/runs will return setup instructions',
-      );
-    }
+    console.log('Garmin: each signed-in athlete manages their own Personal API key');
   });
 }
 

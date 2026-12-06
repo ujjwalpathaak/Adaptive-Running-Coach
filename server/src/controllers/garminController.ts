@@ -1,23 +1,61 @@
 import type { Request, Response } from 'express';
+import { requireGoogleSubject } from '../helpers/authContext.js';
 import { sendError, sendGarminNotConfigured } from '../helpers/httpErrors.js';
 import {
   badRequest,
   optionalIsoDate,
   parseRefreshFlag,
   requireFiniteNumber,
+  requireObject,
   requireString,
 } from '../helpers/requestValidation.js';
+import { ensureAthleteProfile } from '../service/athleteService.js';
 import {
   clearCache,
+  connectGarmin,
+  disconnectGarmin,
   getGarminServiceStatus,
   getRunDetail,
   getRuns,
   isGarminServiceConfigured,
 } from '../service/garminService.js';
 
-export function getGarminStatusController(_req: Request, res: Response): void {
+export async function getGarminStatusController(_req: Request, res: Response): Promise<void> {
   try {
-    res.json(getGarminServiceStatus());
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
+    res.json(await getGarminServiceStatus(googleSubject));
+  } catch (err) {
+    sendError(res, err);
+  }
+}
+
+export async function connectGarminController(req: Request, res: Response): Promise<void> {
+  try {
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
+    const body = requireObject(req.body, 'Request body');
+    const apiKey = requireString(body.apiKey, 'Garmin Personal API key').trim();
+    if (apiKey.length > 4096) {
+      throw badRequest('Garmin Personal API key is too long.');
+    }
+
+    const googleName =
+      typeof res.locals.googleName === 'string' && res.locals.googleName.trim()
+        ? res.locals.googleName
+        : 'Runner';
+    await ensureAthleteProfile(googleSubject, googleName);
+    res.json(await connectGarmin(googleSubject, apiKey));
+  } catch (err) {
+    sendError(res, err);
+  }
+}
+
+export async function disconnectGarminController(
+  _req: Request,
+  res: Response,
+): Promise<void> {
+  try {
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
+    res.json(await disconnectGarmin(googleSubject));
   } catch (err) {
     sendError(res, err);
   }
@@ -25,6 +63,7 @@ export function getGarminStatusController(_req: Request, res: Response): void {
 
 export async function getGarminRunsController(req: Request, res: Response): Promise<void> {
   try {
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
     const startDate = optionalIsoDate(req.query.startDate, 'startDate');
     const endDate = optionalIsoDate(req.query.endDate, 'endDate');
     if (startDate && endDate && startDate > endDate) {
@@ -39,11 +78,11 @@ export async function getGarminRunsController(req: Request, res: Response): Prom
     }
     const refresh = parseRefreshFlag(req.query.refresh);
 
-    if (!isGarminServiceConfigured()) {
+    if (!(await isGarminServiceConfigured(googleSubject))) {
       sendGarminNotConfigured(res);
       return;
     }
-    const { runs, cache, store } = await getRuns({
+    const { runs, cache, store } = await getRuns(googleSubject, {
       startDate,
       endDate,
       limit,
@@ -64,15 +103,16 @@ export async function getGarminRunsController(req: Request, res: Response): Prom
 
 export async function getGarminRunDetailController(req: Request, res: Response): Promise<void> {
   try {
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
     const id = requireString(req.params.id, 'Garmin activity ID');
     const refresh = parseRefreshFlag(req.query.refresh);
 
-    if (!isGarminServiceConfigured()) {
+    if (!(await isGarminServiceConfigured(googleSubject))) {
       sendGarminNotConfigured(res);
       return;
     }
 
-    const { run, cache, store } = await getRunDetail(id, { refresh });
+    const { run, cache, store } = await getRunDetail(googleSubject, id, { refresh });
     res.json({
       configured: true,
       source: 'garmin-personal-api',
@@ -85,9 +125,13 @@ export async function getGarminRunDetailController(req: Request, res: Response):
   }
 }
 
-export async function clearGarminCacheController(_req: Request, res: Response): Promise<void> {
+export async function clearGarminCacheController(
+  _req: Request,
+  res: Response,
+): Promise<void> {
   try {
-    const result = await clearCache();
+    const googleSubject = requireGoogleSubject(res.locals.googleSubject);
+    const result = await clearCache(googleSubject);
     res.json({ cleared: true, ...result });
   } catch (err) {
     sendError(res, err);

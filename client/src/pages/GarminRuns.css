@@ -56,6 +56,28 @@
   color: var(--color-fog);
 }
 
+.garmin-key-form {
+  display: grid;
+  justify-items: start;
+  gap: 0.7rem;
+  margin-top: 1.25rem;
+}
+
+.garmin-key-form label {
+  color: var(--color-fog);
+  font-weight: 600;
+}
+
+.garmin-key-form input {
+  width: min(100%, 34rem);
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(232, 240, 235, 0.25);
+  border-radius: 4px;
+  background: rgba(18, 26, 22, 0.8);
+  color: var(--color-fog);
+  font: inherit;
+}
+
 .runs__actions {
   display: flex;
   flex-wrap: wrap;

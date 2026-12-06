@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
+import { SignOutButton } from '../GoogleSignIn'
 import type { Athlete, TrainingPlan } from '../types'
 import {
   daysUntil,
@@ -156,6 +157,7 @@ export function Dashboard() {
             Dashboard
           </Link>
           <Link to="/runs">Garmin runs</Link>
+          <SignOutButton />
         </nav>
       </header>
 

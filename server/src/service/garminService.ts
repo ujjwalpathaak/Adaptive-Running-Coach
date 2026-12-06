@@ -1,45 +1,125 @@
 import { getCacheMode } from '../helpers/redisCache.js';
+import { decryptSecret, encryptSecret } from '../helpers/secretEncryption.js';
+import { httpError } from '../helpers/httpErrors.js';
 import { lateFadeFromLaps } from '../engine/fade.js';
 import type { EvaluateRunInput } from '../models/plan.js';
+import { getAthleteByGoogleSubject } from '../models/athlete.js';
+import {
+  deleteGarminConnection,
+  getGarminConnection,
+  getGarminConnectionMetadata,
+  saveGarminConnection,
+} from '../models/garminConnection.js';
 import {
   clearGarminCache as clearCachedGarminData,
   getCachedGarminRunDetail,
   getCachedGarminRuns,
 } from '../garmin/cache.js';
-import { isGarminConfigured } from '../garmin/client.js';
+import { clearGarminTokenCache, verifyGarminApiKey } from '../garmin/client.js';
 
-export function isGarminServiceConfigured(): boolean {
-  return isGarminConfigured();
+async function getAthlete(googleSubject: string) {
+  const athlete = await getAthleteByGoogleSubject(googleSubject);
+  if (!athlete) throw httpError(404, 'Athlete profile was not found.');
+  return athlete;
 }
 
-export function getGarminServiceStatus() {
+async function getConnectedGarmin(googleSubject: string) {
+  const athlete = await getAthlete(googleSubject);
+  const connection = await getGarminConnection(athlete.id);
+  if (!connection) {
+    throw httpError(503, 'Connect your Garmin Personal API key to access your runs.');
+  }
   return {
-    configured: isGarminConfigured(),
-    program: 'personal',
-    cache: getCacheMode(),
-    docs: 'https://developer.garmin.com/gc-developer-program/overview/',
+    athleteId: athlete.id,
+    apiKey: decryptSecret(connection.encryptedApiKey),
   };
 }
 
-export function getRuns(options?: {
-  startDate?: string;
-  endDate?: string;
-  limit?: number;
-  refresh?: boolean;
-}) {
-  return getCachedGarminRuns(options);
+export async function getGarminServiceStatus(googleSubject: string) {
+  const athlete = await getAthleteByGoogleSubject(googleSubject);
+  const connection = athlete ? await getGarminConnectionMetadata(athlete.id) : null;
+  return {
+    configured: Boolean(connection),
+    connectedAt: connection?.connectedAt ?? null,
+    program: 'personal',
+    cache: getCacheMode(),
+    docs: 'https://connect.garmin.com/app/settings/personalApiToken',
+  };
 }
 
-export function getRunDetail(id: string, options?: { refresh?: boolean }) {
-  return getCachedGarminRunDetail(id, options);
+export async function connectGarmin(googleSubject: string, apiKey: string) {
+  const athlete = await getAthlete(googleSubject);
+  const encryptedApiKey = encryptSecret(apiKey);
+  try {
+    await verifyGarminApiKey(apiKey);
+  } catch (err) {
+    if (
+      typeof err === 'object' &&
+      err !== null &&
+      'status' in err &&
+      (err as { status: number }).status === 401
+    ) {
+      throw httpError(400, 'Garmin rejected this Personal API key.');
+    }
+    throw err;
+  }
+  const connection = await saveGarminConnection(athlete.id, encryptedApiKey);
+  clearGarminTokenCache(athlete.id);
+  await clearCachedGarminData(athlete.id);
+  return { connected: true, connectedAt: connection.connectedAt };
 }
 
-export function clearCache() {
-  return clearCachedGarminData();
+export async function disconnectGarmin(googleSubject: string) {
+  const athlete = await getAthlete(googleSubject);
+  const disconnected = await deleteGarminConnection(athlete.id);
+  clearGarminTokenCache(athlete.id);
+  await clearCachedGarminData(athlete.id);
+  return { disconnected };
 }
 
-export async function getEvaluateInputFromRun(activityId: string): Promise<EvaluateRunInput> {
-  const { run } = await getCachedGarminRunDetail(activityId);
+export async function isGarminServiceConfigured(googleSubject: string): Promise<boolean> {
+  const athlete = await getAthleteByGoogleSubject(googleSubject);
+  if (!athlete) return false;
+  return Boolean(await getGarminConnectionMetadata(athlete.id));
+}
+
+export async function getRuns(
+  googleSubject: string,
+  options?: {
+    startDate?: string;
+    endDate?: string;
+    limit?: number;
+    refresh?: boolean;
+  },
+) {
+  const { athleteId, apiKey } = await getConnectedGarmin(googleSubject);
+  return getCachedGarminRuns({
+    ...options,
+    athleteId,
+    apiKey,
+  });
+}
+
+export async function getRunDetail(
+  googleSubject: string,
+  id: string,
+  options?: { refresh?: boolean },
+) {
+  const { athleteId, apiKey } = await getConnectedGarmin(googleSubject);
+  return getCachedGarminRunDetail(athleteId, apiKey, id, options);
+}
+
+export async function clearCache(googleSubject: string) {
+  const athlete = await getAthlete(googleSubject);
+  const result = await clearCachedGarminData(athlete.id);
+  return { ...result, store: getCacheMode() };
+}
+
+export async function getEvaluateInputFromRun(
+  googleSubject: string,
+  activityId: string,
+): Promise<EvaluateRunInput> {
+  const { run } = await getRunDetail(googleSubject, activityId);
   const distanceKm = Number(run.performance.distanceKm ?? 0);
   const durationSec = Number(run.performance.durationSec ?? 0);
   const avgPaceSecPerKm =

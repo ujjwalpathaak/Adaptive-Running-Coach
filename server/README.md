@@ -34,9 +34,43 @@ database with:
 psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/schema.sql
 ```
 
-The models expose database CRUD helpers. Google authentication is not implemented yet;
-athlete-specific API reads remain unavailable until auth middleware supplies the
-authenticated Google subject.
+The models expose database CRUD helpers. API routes other than `/api/health` require a
+Google ID token. Configure the same Google OAuth 2.0 Web client ID in both the client and
+server environment files. The first authenticated `/api/athlete` request creates or
+updates the athlete profile using the verified Google subject and profile name.
+
+The client uses Google Identity Services and sends its ID token as a bearer token. Create
+a Web application OAuth client in Google Cloud Console, add the development and deployed
+client origins as authorized JavaScript origins, then set:
+
+```env
+# server/.env
+GOOGLE_CLIENT_ID=your-web-client-id
+
+# client/.env.local
+VITE_GOOGLE_CLIENT_ID=your-web-client-id
+```
+
+The current plan service keeps plans in memory, isolated by verified Google subject. Plan
+data is not yet durable across server restarts; PostgreSQL plan persistence and retained
+week history are the next step.
+
+## Per-athlete Garmin key
+
+Each signed-in athlete can connect their own Garmin Connect Personal API key from the
+Garmin runs page. The API validates the key with Garmin, encrypts it using AES-256-GCM,
+and stores only the encrypted value in PostgreSQL. The key is never returned by the API.
+
+Set `GARMIN_KEY_ENCRYPTION_KEY` in `server/.env` to a 32-byte hex secret before users
+connect keys:
+
+```bash
+openssl rand -hex 32
+```
+
+Keep this secret stable and back it up separately from the database. If it is lost or
+changed, stored Garmin keys cannot be decrypted. Re-run `sql/schema.sql` against an
+existing database to add the `garmin_connections` table; this does not add or seed rows.
 
 ## Pair with UI
 
@@ -44,18 +78,22 @@ Use [Adaptive-Running-Coach---UI](https://github.com/ujjwalpathaak/Adaptive-Runn
 
 ## Garmin Personal API
 
-This backend uses the **Personal** program (pull your own data), not Business Starter (push-only).
+Each athlete connects their own **Personal** API key from the Garmin runs page. Garmin
+Personal API access is for an individual's own data; this is not a shared server-level
+key.
 
-1. Create a key via the [Garmin Connect Developer Program](https://developer.garmin.com/gc-developer-program/overview/) Personal flow in Garmin Connect Web.
-2. Copy `server/.env.example` to `server/.env` and set `GARMIN_PERSONAL_API_KEY`.
-3. Restart the server, then open `/runs` in the UI.
+1. Configure `GARMIN_KEY_ENCRYPTION_KEY` as documented above.
+2. Sign in, then create a key in [Garmin Connect Personal API settings](https://connect.garmin.com/app/settings/personalApiToken).
+3. Paste the key on `/runs`; it is verified with Garmin and encrypted before database storage.
 
 Endpoints:
 
 - `GET /api/garmin/status`
+- `PUT /api/garmin/connection` — verify and save the signed-in athlete's key
+- `DELETE /api/garmin/connection` — remove the signed-in athlete's key and cached data
 - `GET /api/garmin/runs` — supports `?refresh=1` to bypass cache
 - `GET /api/garmin/runs/:id` — supports `?refresh=1`
-- `POST /api/garmin/cache/clear`
+- `POST /api/garmin/cache/clear` — only clears the signed-in athlete's cache
 
 ## Cache (Redis primary, memory fallback)
 

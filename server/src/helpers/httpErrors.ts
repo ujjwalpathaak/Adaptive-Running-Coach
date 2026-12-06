@@ -16,8 +16,7 @@ export function sendError(res: Response, err: unknown): void {
 export function sendGarminNotConfigured(res: Response): void {
   res.status(503).json({
     configured: false,
-    error:
-      'GARMIN_PERSONAL_API_KEY is not set. Create a Personal API key in Garmin Connect and add it to server/.env',
-    setupUrl: 'https://developer.garmin.com/gc-developer-program/overview/',
+    error: 'Connect your Garmin Personal API key to access your runs.',
+    setupUrl: 'https://connect.garmin.com/app/settings/personalApiToken',
   });
 }

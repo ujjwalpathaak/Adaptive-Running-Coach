@@ -1,16 +1,15 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import type { FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { api } from '../api'
+import { SignOutButton } from '../GoogleSignIn'
 import type { GarminRunRow } from '../types'
 import { formatDate, formatDuration, formatPace } from '../utils/format'
 import './Dashboard.css'
 import './GarminRuns.css'
 
-function openRunInNewTab(id: string) {
-  window.open(`/runs/${id}`, '_blank', 'noopener,noreferrer')
-}
-
 export function GarminRuns() {
+  const navigate = useNavigate()
   const [runs, setRuns] = useState<GarminRunRow[]>([])
   const [configured, setConfigured] = useState(true)
   const [setupUrl, setSetupUrl] = useState<string | null>(null)
@@ -18,12 +17,22 @@ export function GarminRuns() {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cacheInfo, setCacheInfo] = useState<string | null>(null)
+  const [apiKey, setApiKey] = useState('')
+  const [savingKey, setSavingKey] = useState(false)
 
   async function loadRuns(refresh = false) {
     try {
       if (refresh) setRefreshing(true)
-      else setLoading(true)
       setError(null)
+      const status = await api.getGarminStatus()
+      setConfigured(status.configured)
+      setSetupUrl(status.docs)
+      if (!status.configured) {
+        setRuns([])
+        setCacheInfo(null)
+        return
+      }
+
       const data = await api.getGarminRuns({ refresh })
       setConfigured(data.configured)
       setSetupUrl(data.setupUrl ?? null)
@@ -44,6 +53,41 @@ export function GarminRuns() {
     }
   }
 
+  async function handleConnectGarmin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    try {
+      setSavingKey(true)
+      setError(null)
+      await api.connectGarmin(apiKey.trim())
+      setApiKey('')
+      setLoading(true)
+      await loadRuns()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not connect Garmin')
+    } finally {
+      setSavingKey(false)
+    }
+  }
+
+  async function handleDisconnectGarmin() {
+    if (
+      !window.confirm(
+        'Remove your saved Garmin key from this app? Revoke the key in Garmin Connect separately if you no longer need it.',
+      )
+    ) {
+      return
+    }
+    try {
+      setError(null)
+      await api.disconnectGarmin()
+      setRuns([])
+      setConfigured(false)
+      setCacheInfo(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not disconnect Garmin')
+    }
+  }
+
   useEffect(() => {
     void loadRuns(false)
   }, [])
@@ -60,58 +104,70 @@ export function GarminRuns() {
           <Link to="/runs" aria-current="page">
             Garmin runs
           </Link>
+          <SignOutButton />
         </nav>
       </header>
 
       <section className="runs" aria-labelledby="runs-heading">
-        <p className="dash__eyebrow">Garmin Connect Personal API</p>
+        <p className="dash__eyebrow">Your Garmin Connect Personal API</p>
         <h1 id="runs-heading">Your imported runs</h1>
         <p className="dash__section-support">
-          Click a run to open its full Garmin detail page in a new tab. List responses are cached
+          Click a run to open its full Garmin detail page. List responses are cached
           (Redis when available, otherwise in-memory).
         </p>
-        <div className="runs__actions">
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={loading || refreshing || !configured}
-            onClick={() => void loadRuns(true)}
-          >
-            {refreshing ? 'Refreshing…' : 'Refresh from Garmin'}
-          </button>
-          {cacheInfo && <span className="runs__cache">{cacheInfo}</span>}
-        </div>
-
         {loading && <p className="dash__loading">Loading Garmin activities…</p>}
 
         {!loading && !configured && (
           <div className="runs__setup" role="status">
-            <p>{error}</p>
+            <p>Connect your own Garmin account to import your running activities.</p>
             <ol>
               <li>
-                Open the{' '}
-                <a
-                  href={setupUrl ?? 'https://developer.garmin.com/gc-developer-program/overview/'}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Garmin Connect Developer Program
-                </a>{' '}
-                Personal section and create a Personal API key in Garmin Connect Web.
+                Create a Personal API key in{' '}
+                <a href={setupUrl ?? 'https://connect.garmin.com/app/settings/personalApiToken'} target="_blank" rel="noreferrer">
+                  Garmin Connect
+                </a>
+                .
               </li>
-              <li>
-                Copy the key once into <code>server/.env</code> as{' '}
-                <code>GARMIN_PERSONAL_API_KEY=...</code>
-              </li>
-              <li>Restart the API and refresh this page.</li>
+              <li>Paste the key below. It is encrypted before storage and cannot be viewed again.</li>
             </ol>
+            <form className="garmin-key-form" onSubmit={(event) => void handleConnectGarmin(event)}>
+              <label htmlFor="garmin-api-key">Garmin Personal API key</label>
+              <input
+                id="garmin-api-key"
+                type="password"
+                autoComplete="off"
+                value={apiKey}
+                onChange={(event) => setApiKey(event.target.value)}
+                required
+              />
+              <button className="btn btn--primary" type="submit" disabled={savingKey}>
+                {savingKey ? 'Verifying key…' : 'Connect Garmin'}
+              </button>
+            </form>
           </div>
         )}
 
-        {!loading && configured && error && (
+        {!loading && error && (
           <p className="dash__error" role="alert">
             {error}
           </p>
+        )}
+
+        {!loading && configured && (
+          <div className="runs__actions">
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={refreshing}
+              onClick={() => void loadRuns(true)}
+            >
+              {refreshing ? 'Refreshing…' : 'Refresh from Garmin'}
+            </button>
+            <button type="button" className="auth-signout" onClick={() => void handleDisconnectGarmin()}>
+              Disconnect Garmin
+            </button>
+            {cacheInfo && <span className="runs__cache">{cacheInfo}</span>}
+          </div>
         )}
 
         {!loading && configured && !error && runs.length === 0 && (
@@ -136,11 +192,11 @@ export function GarminRuns() {
                 {runs.map((run) => (
                   <tr
                     key={run.id}
-                    onClick={() => openRunInNewTab(run.id)}
+                    onClick={() => navigate(`/runs/${run.id}`)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
-                        openRunInNewTab(run.id)
+                        navigate(`/runs/${run.id}`)
                       }
                     }}
                     tabIndex={0}

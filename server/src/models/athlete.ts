@@ -49,6 +49,20 @@ export async function createAthlete(input: CreateAthleteInput): Promise<Athlete>
   return mapAthlete(result.rows[0]);
 }
 
+export async function upsertAthleteByGoogleSubject(
+  input: CreateAthleteInput,
+): Promise<Athlete> {
+  const result = await getDatabasePool().query<AthleteRow>(
+    `INSERT INTO athletes (google_subject, name)
+     VALUES ($1, $2)
+     ON CONFLICT (google_subject)
+     DO UPDATE SET name = EXCLUDED.name, updated_at = NOW()
+     RETURNING ${ATHLETE_COLUMNS}`,
+    [input.googleSubject, input.name],
+  );
+  return mapAthlete(result.rows[0]);
+}
+
 export async function getAthleteById(id: string): Promise<Athlete | null> {
   const result = await getDatabasePool().query<AthleteRow>(
     `SELECT ${ATHLETE_COLUMNS} FROM athletes WHERE id = $1`,
