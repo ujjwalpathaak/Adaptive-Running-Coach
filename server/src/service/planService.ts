@@ -32,7 +32,7 @@ import type {
 import { getCachedGarminRuns } from '../garmin/cache.js';
 import type { GarminRunRow } from '../garmin/client.js';
 import { isGarminConfigured } from '../garmin/client.js';
-import type { CreatePlanInput, EvaluateRunInput, TrainingPlan } from '../types.js';
+import type { CreatePlanInput, EvaluateRunInput, TrainingPlan } from '../models/types.js';
 
 let activePlan: TrainingPlan | null = null;
 const recentSignals: PerformanceSignal[] = [];

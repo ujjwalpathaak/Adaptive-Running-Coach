@@ -1,4 +1,4 @@
-import type { Activity } from '../types.js';
+import type { Activity } from './types.js';
 
 export const activities: Activity[] = [
   {

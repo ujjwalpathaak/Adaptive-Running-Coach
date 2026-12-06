@@ -8,7 +8,7 @@ import type {
   ProgressionFocus,
   SyncCursor,
   TrainingPhase,
-} from './engine/types.js';
+} from '../engine/types.js';
 
 export type {
   AdaptationAuditEntry,

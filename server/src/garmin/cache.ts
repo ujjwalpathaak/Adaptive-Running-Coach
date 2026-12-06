@@ -1,4 +1,4 @@
-import { cacheDelByPrefix, cacheGet, cacheSet, getCacheMode } from '../cache/redis.js';
+import { cacheDelByPrefix, cacheGet, cacheSet, getCacheMode } from '../helpers/redisCache.js';
 import {
   fetchGarminRunDetail,
   fetchGarminRuns,
