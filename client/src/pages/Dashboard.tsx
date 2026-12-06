@@ -157,6 +157,7 @@ export function Dashboard() {
             Dashboard
           </Link>
           <Link to="/runs">Garmin runs</Link>
+          <Link to="/engine">Engine</Link>
           <SignOutButton />
         </nav>
       </header>

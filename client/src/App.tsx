@@ -5,6 +5,7 @@ import { GoogleSignIn } from './GoogleSignIn'
 import { Dashboard } from './pages/Dashboard'
 import { GarminRunDetailPage } from './pages/GarminRunDetail'
 import { GarminRuns } from './pages/GarminRuns'
+import { TrainingEngine } from './pages/TrainingEngine'
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ function AuthenticatedApp() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/runs" element={<GarminRuns />} />
         <Route path="/runs/:id" element={<GarminRunDetailPage />} />
+        <Route path="/engine" element={<TrainingEngine />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>

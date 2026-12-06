@@ -120,6 +120,7 @@ export function GarminRunDetailPage() {
         <nav className="dash__nav">
           <Link to="/">Dashboard</Link>
           <Link to="/runs">Garmin runs</Link>
+          <Link to="/engine">Engine</Link>
           <SignOutButton />
         </nav>
       </header>

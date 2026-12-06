@@ -108,6 +108,7 @@ export function GarminRuns() {
           <Link to="/runs" aria-current="page">
             Garmin runs
           </Link>
+          <Link to="/engine">Engine</Link>
           <SignOutButton />
         </nav>
       </header>

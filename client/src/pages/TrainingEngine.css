@@ -1,0 +1,126 @@
+.engine {
+  width: min(100%, 76rem);
+  margin: 0 auto;
+  text-align: left;
+}
+
+.engine > h1 {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  line-height: 1.15;
+}
+
+.engine h2 {
+  margin: 0 0 0.8rem;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+}
+
+.engine__intro {
+  max-width: 54rem;
+  margin: 0 0 2rem;
+  color: var(--color-mist);
+  font-size: 1rem;
+}
+
+.engine__steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.engine__step {
+  padding: 1.1rem;
+  border: 1px solid rgba(232, 240, 235, 0.12);
+  border-radius: 6px;
+  background: rgba(7, 26, 20, 0.45);
+}
+
+.engine__step-number {
+  color: var(--color-coral);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.engine__step h3 {
+  margin: 0.35rem 0;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+}
+
+.engine__step p,
+.engine__principles li,
+.engine__limits p {
+  margin: 0;
+  color: var(--color-mist);
+}
+
+.engine__phases-section,
+.engine__principles {
+  margin-top: 2rem;
+}
+
+.engine__phases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.engine__phases div {
+  padding: 0.8rem;
+  border: 1px solid rgba(232, 240, 235, 0.12);
+  border-radius: 6px;
+  background: rgba(7, 26, 20, 0.35);
+}
+
+.engine__phases dt {
+  color: var(--color-coral);
+  font-weight: 700;
+}
+
+.engine__phases dd {
+  margin: 0.2rem 0 0;
+  color: var(--color-mist);
+}
+
+.engine__phase-note {
+  max-width: 58rem;
+  margin: 0.85rem 0 0;
+  color: var(--color-mist);
+}
+
+.engine__principles ul {
+  display: grid;
+  gap: 0.7rem;
+  max-width: 58rem;
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.engine__reference {
+  margin: 1rem 0 0;
+  color: var(--color-sage);
+  font-size: 0.9rem;
+}
+
+.engine__reference a {
+  color: var(--color-coral);
+}
+
+.engine__limits {
+  max-width: 58rem;
+  margin-top: 2rem;
+  padding: 1rem 1.1rem;
+  border-left: 3px solid var(--color-coral);
+  background: rgba(232, 113, 74, 0.08);
+}
+
+.engine__limits h2 {
+  margin-bottom: 0.45rem;
+}

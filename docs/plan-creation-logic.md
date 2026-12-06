@@ -20,7 +20,7 @@ Form inputs
     → Locked active plan (in-memory)
 ```
 
-Code entry: `createPlan` in `server/src/data/planStore.ts`.
+Code entry: `createPlan` in `server/src/service/planService.ts`.
 
 ---
 
@@ -42,7 +42,7 @@ Constraints: one active plan at a time (409 if already active).
 
 **Module:** `server/src/engine/fitness.ts` → `assertFitnessReady`
 
-- Load recent Garmin runs (wide window so “last 3” can be found).
+- Load up to 90 days of Garmin runs (wide window so “last 3” can be found).
 - Qualifying run: duration ≥ 30 min and distance &gt; 0.
 - Need **at least 3** qualifying runs.
 
@@ -143,9 +143,13 @@ Sync cursor advances to newest Garmin run. Out-of-week runs are **not** attached
 
 | Event | Behavior |
 |-------|----------|
-| Dashboard `GET /api/plan/current` | Sync new runs past cursor; re-apply statuses; Monday week roll if `weekOf` stale |
+| Dashboard `GET /api/plan/current` | Fetch recent Garmin runs, match unseen runs in the current week, re-apply statuses, and roll the week if `weekOf` is stale |
 | Monday roll | Rebuild week further along path to goal; readiness from last week’s signals |
-| End plan | Clears in-memory plan so a new create can run |
+| End plan | Clears the in-memory plan so a new create can run; it does not yet record a completed race or retain history |
+
+Although PostgreSQL plan tables and model helpers exist, `planService.ts` currently keeps
+the active plan in server memory. A server restart loses it; durable plan/week history is
+not wired into the engine yet.
 
 ---
 
