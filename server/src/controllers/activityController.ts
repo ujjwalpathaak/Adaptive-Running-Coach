@@ -1,6 +1,11 @@
 import type { Request, Response } from 'express';
+import { sendError } from '../helpers/httpErrors.js';
 import { getRecentActivities } from '../service/activityService.js';
 
 export function getActivitiesController(_req: Request, res: Response): void {
-  res.json(getRecentActivities());
+  try {
+    res.json(getRecentActivities());
+  } catch (err) {
+    sendError(res, err);
+  }
 }

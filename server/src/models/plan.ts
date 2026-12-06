@@ -74,3 +74,7 @@ export interface EvaluateRunInput {
   avgHr?: number | null;
   lateFadeRatio?: number | null;
 }
+
+export type EvaluateRunRequest = Partial<EvaluateRunInput> & {
+  activityId?: string;
+};

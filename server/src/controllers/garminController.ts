@@ -1,6 +1,13 @@
 import type { Request, Response } from 'express';
 import { sendError, sendGarminNotConfigured } from '../helpers/httpErrors.js';
 import {
+  badRequest,
+  optionalIsoDate,
+  parseRefreshFlag,
+  requireFiniteNumber,
+  requireString,
+} from '../helpers/requestValidation.js';
+import {
   clearCache,
   getGarminServiceStatus,
   getRunDetail,
@@ -9,21 +16,33 @@ import {
 } from '../service/garminService.js';
 
 export function getGarminStatusController(_req: Request, res: Response): void {
-  res.json(getGarminServiceStatus());
+  try {
+    res.json(getGarminServiceStatus());
+  } catch (err) {
+    sendError(res, err);
+  }
 }
 
 export async function getGarminRunsController(req: Request, res: Response): Promise<void> {
   try {
+    const startDate = optionalIsoDate(req.query.startDate, 'startDate');
+    const endDate = optionalIsoDate(req.query.endDate, 'endDate');
+    if (startDate && endDate && startDate > endDate) {
+      throw badRequest('startDate must be on or before endDate.');
+    }
+    const limit =
+      req.query.limit === undefined
+        ? 50
+        : requireFiniteNumber(req.query.limit, 'limit');
+    if (!Number.isInteger(limit) || limit < 1) {
+      throw badRequest('limit must be a positive integer.');
+    }
+    const refresh = parseRefreshFlag(req.query.refresh);
+
     if (!isGarminServiceConfigured()) {
       sendGarminNotConfigured(res);
       return;
     }
-
-    const startDate =
-      typeof req.query.startDate === 'string' ? req.query.startDate : undefined;
-    const endDate = typeof req.query.endDate === 'string' ? req.query.endDate : undefined;
-    const limit = req.query.limit ? Number(req.query.limit) : 50;
-    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
     const { runs, cache, store } = await getRuns({
       startDate,
       endDate,
@@ -45,13 +64,15 @@ export async function getGarminRunsController(req: Request, res: Response): Prom
 
 export async function getGarminRunDetailController(req: Request, res: Response): Promise<void> {
   try {
+    const id = requireString(req.params.id, 'Garmin activity ID');
+    const refresh = parseRefreshFlag(req.query.refresh);
+
     if (!isGarminServiceConfigured()) {
       sendGarminNotConfigured(res);
       return;
     }
 
-    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
-    const { run, cache, store } = await getRunDetail(String(req.params.id), { refresh });
+    const { run, cache, store } = await getRunDetail(id, { refresh });
     res.json({
       configured: true,
       source: 'garmin-personal-api',

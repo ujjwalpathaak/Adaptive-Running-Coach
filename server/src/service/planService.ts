@@ -30,8 +30,17 @@ import type {
   SessionScore,
 } from '../engine/types.js';
 import type { GarminRunRow } from '../models/garmin.js';
-import { getRuns, isGarminServiceConfigured } from './garminService.js';
-import type { CreatePlanInput, EvaluateRunInput, TrainingPlan } from '../models/plan.js';
+import {
+  getEvaluateInputFromRun,
+  getRuns,
+  isGarminServiceConfigured,
+} from './garminService.js';
+import type {
+  CreatePlanInput,
+  EvaluateRunInput,
+  EvaluateRunRequest,
+  TrainingPlan,
+} from '../models/plan.js';
 
 let activePlan: TrainingPlan | null = null;
 const recentSignals: PerformanceSignal[] = [];
@@ -329,8 +338,9 @@ function rollWeekForward(plan: TrainingPlan): TrainingPlan {
   };
 }
 
-export function getActivePlan(): TrainingPlan | null {
-  return activePlan;
+export async function getCurrentPlan(): Promise<TrainingPlan | null> {
+  if (!activePlan) return null;
+  return syncPlanWithGarmin();
 }
 
 export function getRecentSignals(): PerformanceSignal[] {
@@ -514,6 +524,26 @@ export function endPlan(): TrainingPlan {
   activePlan = null;
   recentSignals.length = 0;
   return ended;
+}
+
+export async function evaluateRun(request: EvaluateRunRequest) {
+  let input: EvaluateRunInput;
+
+  if (request.activityId && (request.distanceKm == null || request.durationSec == null)) {
+    input = await getEvaluateInputFromRun(request.activityId);
+  } else {
+    input = {
+      activityId: request.activityId ?? `manual-${Date.now()}`,
+      startTime: request.startTime ?? new Date().toISOString(),
+      distanceKm: request.distanceKm ?? Number.NaN,
+      durationSec: request.durationSec ?? Number.NaN,
+      avgPaceSecPerKm: request.avgPaceSecPerKm,
+      avgHr: request.avgHr,
+      lateFadeRatio: request.lateFadeRatio,
+    };
+  }
+
+  return evaluateAndAdapt(input);
 }
 
 /**
