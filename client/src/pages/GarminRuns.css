@@ -230,6 +230,46 @@
   max-width: 20rem;
   height: auto;
   display: block;
+  margin-inline: auto;
+}
+
+.runs {
+  width: min(100%, 76rem);
+  margin-inline: auto;
+  text-align: center;
+}
+
+.runs__setup,
+.detail-page__body {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.runs__setup ol,
+.detail__list {
+  list-style-position: inside;
+  padding-left: 0;
+}
+
+.garmin-key-form {
+  justify-items: center;
+}
+
+.garmin-key-form input {
+  text-align: center;
+}
+
+.runs__actions {
+  justify-content: center;
+}
+
+.runs__table th,
+.runs__table td {
+  text-align: center;
+}
+
+.detail__grid {
+  text-align: center;
 }
 
 @media (min-width: 720px) {
