@@ -1,4 +1,13 @@
-import type { Activity } from './types.js';
+export interface Activity {
+  id: string;
+  name: string;
+  sport: 'running';
+  distanceKm: number;
+  durationSec: number;
+  avgPaceSecPerKm: number;
+  avgHr: number;
+  startTime: string;
+}
 
 export const activities: Activity[] = [
   {

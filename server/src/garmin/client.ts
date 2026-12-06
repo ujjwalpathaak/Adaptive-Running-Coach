@@ -1,63 +1,17 @@
 import {
   deriveKmSplitsFromMetrics,
   fetchFitLaps,
-  type DerivedKmSplit,
-  type FitLap,
 } from './fitLaps.js';
+import type { GarminRunDetail, GarminRunRow } from '../models/garmin.js';
+import type { DerivedKmSplit, FitLap } from './fitLaps.js';
+
+export type { GarminRunDetail, GarminRunRow } from '../models/garmin.js';
 
 const TOKEN_URL =
   'https://personal.connectapi.garmin.com/personalapitoken-service/personal-api/personal-api-key/token';
 const ACTIVITIES_URL =
   'https://personal.connectapi.garmin.com/activitylist-service/activities/search/activities';
 const ACTIVITY_BASE = 'https://personal.connectapi.garmin.com/activity-service/activity';
-
-export interface GarminRunRow {
-  id: string;
-  name: string;
-  startTime: string;
-  distanceKm: number;
-  durationSec: number;
-  avgPaceSecPerKm: number | null;
-  avgHr: number | null;
-  activityType: string;
-}
-
-export interface GarminRunDetail {
-  id: string;
-  name: string;
-  activityType: string;
-  eventType: string | null;
-  locationName: string | null;
-  startTimeLocal: string | null;
-  startTimeGmt: string | null;
-  overview: Record<string, string | number | boolean | null>;
-  performance: Record<string, string | number | null>;
-  heartRate: Record<string, string | number | null>;
-  elevation: Record<string, string | number | null>;
-  training: Record<string, string | number | null>;
-  /** Official lap/split rows from the activity FIT file (preferred). */
-  laps: FitLap[];
-  lapsSource: 'fit' | 'metrics' | 'none';
-  /** 1 km splits derived from the details metric stream (fallback / extra view). */
-  kmSplits: DerivedKmSplit[];
-  /** Aggregate run/walk/stand summaries from activity JSON. */
-  splitSummaries: Array<Record<string, string | number | null>>;
-  workout: {
-    name: string | null;
-    phrase: string | null;
-    sport: string | null;
-    steps: Array<Record<string, string | number | boolean | null>>;
-  } | null;
-  metadata: Record<string, string | number | boolean | null>;
-  series: {
-    descriptors: Array<{ key: string; unit: string | null }>;
-    sampleCount: number;
-    heartRate: number[];
-    speedMps: number[];
-    cadence: number[];
-  };
-  availableEndpoints: Record<string, 'ok' | 'missing' | 'error'>;
-}
 
 interface TokenCache {
   token: string;

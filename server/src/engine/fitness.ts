@@ -1,4 +1,4 @@
-import type { GarminRunRow } from '../garmin/client.js';
+import type { GarminRunRow } from '../models/garmin.js';
 import type { PaceBands } from './types.js';
 
 export const FITNESS_WINDOW_DAYS = 14;

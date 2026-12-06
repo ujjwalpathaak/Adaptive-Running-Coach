@@ -12,7 +12,7 @@ app.use(express.json());
 app.use('/api', apiRouter);
 
 async function start() {
-  const cache = await initCache();
+  await initCache();
   app.listen(PORT, () => {
     console.log(`Adaptive Running Coach API listening on http://localhost:${PORT}`);
     if (!process.env.GARMIN_PERSONAL_API_KEY?.trim()) {

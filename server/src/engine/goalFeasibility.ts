@@ -1,4 +1,4 @@
-import type { GarminRunRow } from '../garmin/client.js';
+import type { GarminRunRow } from '../models/garmin.js';
 import { lastCalibrationRuns } from './fitness.js';
 
 export interface GoalFeasibilityInput {

@@ -29,10 +29,9 @@ import type {
   RunActual,
   SessionScore,
 } from '../engine/types.js';
-import { getCachedGarminRuns } from '../garmin/cache.js';
-import type { GarminRunRow } from '../garmin/client.js';
-import { isGarminConfigured } from '../garmin/client.js';
-import type { CreatePlanInput, EvaluateRunInput, TrainingPlan } from '../models/types.js';
+import type { GarminRunRow } from '../models/garmin.js';
+import { getRuns, isGarminServiceConfigured } from './garminService.js';
+import type { CreatePlanInput, EvaluateRunInput, TrainingPlan } from '../models/plan.js';
 
 let activePlan: TrainingPlan | null = null;
 const recentSignals: PerformanceSignal[] = [];
@@ -78,7 +77,7 @@ function isoDateDaysAgo(days: number): string {
 }
 
 async function loadRecentGarminRuns(refresh = false): Promise<GarminRunRow[]> {
-  if (!isGarminConfigured()) {
+  if (!isGarminServiceConfigured()) {
     throw Object.assign(
       new Error(
         'GARMIN_PERSONAL_API_KEY is not set. Connect Garmin to assess fitness and sync runs.',
@@ -86,7 +85,7 @@ async function loadRecentGarminRuns(refresh = false): Promise<GarminRunRow[]> {
       { status: 503 },
     );
   }
-  const { runs } = await getCachedGarminRuns({
+  const { runs } = await getRuns({
     // Wide enough window to find last 3 qualifying runs for calibration
     startDate: isoDateDaysAgo(Math.max(90, FITNESS_WINDOW_DAYS + 2)),
     limit: 80,

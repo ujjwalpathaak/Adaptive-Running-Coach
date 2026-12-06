@@ -1,33 +1,10 @@
 import { createRequire } from 'node:module';
 import { Buffer } from 'node:buffer';
 import JSZip from 'jszip';
+import type { GarminKmSplit, GarminLap } from '../models/garmin.js';
 
-export interface FitLap {
-  index: number;
-  distanceKm: number;
-  durationSec: number;
-  movingDurationSec: number | null;
-  avgPaceSecPerKm: number | null;
-  avgHr: number | null;
-  maxHr: number | null;
-  avgCadence: number | null;
-  elevationGainM: number | null;
-  elevationLossM: number | null;
-  calories: number | null;
-  startTime: string | null;
-  intensity: string | null;
-  trigger: string | null;
-}
-
-export interface DerivedKmSplit {
-  index: number;
-  label: string;
-  distanceKm: number;
-  durationSec: number;
-  avgPaceSecPerKm: number | null;
-  avgHr: number | null;
-  avgCadence: number | null;
-}
+export type FitLap = GarminLap;
+export type DerivedKmSplit = GarminKmSplit;
 
 type FitLapRaw = {
   total_distance?: number;
