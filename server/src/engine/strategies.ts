@@ -130,7 +130,7 @@ export class LastThreeRunFitnessAlgorithm implements FitnessProfileAlgorithm {
   }
 }
 
-export class RuleBasedGoalFeasibilityAlgorithm implements GoalFeasibilityAlgorithm {
+export class PaceGapDistanceGoalFeasibilityAlgorithm implements GoalFeasibilityAlgorithm {
   readonly id = 'pace-gap-distance-v1';
 
   evaluate(input: GoalFeasibilityInput): GoalFeasibilityResult {
@@ -197,7 +197,7 @@ export function createEngineAlgorithms(
   return {
     fitnessProfile: overrides.fitnessProfile ?? new LastThreeRunFitnessAlgorithm(),
     raceTimeProjection: overrides.raceTimeProjection ?? new PaceExtrapolationAlgorithm(),
-    goalFeasibility: overrides.goalFeasibility ?? new RuleBasedGoalFeasibilityAlgorithm(),
+    goalFeasibility: overrides.goalFeasibility ?? new PaceGapDistanceGoalFeasibilityAlgorithm(),
     progression: overrides.progression ?? new CyclicPlanProgressionAlgorithm(),
     workoutTypes,
     weeklyStructure:

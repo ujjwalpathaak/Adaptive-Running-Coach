@@ -6,16 +6,25 @@ export interface GoalFeasibilityInput {
   daysToRace: number;
   currentPaceSecPerKm: number;
   currentPaceDistanceKm: number;
+  currentProfileTimeSec: number;
+  recentRunsMedianPaceSecPerKm: number | null;
+  calibrationRunIds: string[];
   furthestUnlockedDistanceKm: number;
 }
+
+export type GoalFeasibilityMetric = number | string | boolean | null;
 
 export interface GoalFeasibilityResult {
   ok: boolean;
   message: string;
-  /** Fraction of current pace that must improve (0 = already at/faster than goal) */
-  paceGapFraction: number;
-  weeksAvailable: number;
-  maxPaceGainFraction: number;
+  metrics: Record<string, GoalFeasibilityMetric>;
+}
+
+export interface GoalFeasibilitySnapshot {
+  algorithmId: string;
+  evaluatedAt: string;
+  input: GoalFeasibilityInput;
+  result: GoalFeasibilityResult;
 }
 
 function round1(n: number): number {
@@ -59,7 +68,7 @@ export function nearestMedianFitnessProfile(
  *
  * Rules (bare V1):
  * - Pace: allow ~1% of current pace improvement per available week (+5% slack).
- * - Distance: if race ≫ longest recent run, require enough weeks to build up.
+ * - Distance: if race ≫ furthest unlocked median profile, require enough weeks to build up.
  * - Goal already slower/easier than the selected median profile → always OK on pace.
  */
 export function assertGoalFeasible(input: GoalFeasibilityInput): GoalFeasibilityResult {
@@ -73,6 +82,10 @@ export function assertGoalFeasible(input: GoalFeasibilityInput): GoalFeasibility
     current > goalSecPerKm ? (current - goalSecPerKm) / current : 0;
 
   const reasons: string[] = [];
+  const longest = input.furthestUnlockedDistanceKm;
+  const distanceRatio = longest > 0 ? input.raceDistanceKm / longest : null;
+  let minWeeksForPace: number | null = null;
+  let minWeeksForDistance: number | null = null;
 
   if (input.daysToRace < 1) {
     reasons.push('Race date is in the past or today — pick a future race date.');
@@ -80,17 +93,17 @@ export function assertGoalFeasible(input: GoalFeasibilityInput): GoalFeasibility
 
   if (paceGapFraction > maxPaceGainFraction) {
     const neededWeeks = Math.ceil(Math.max(0, paceGapFraction - 0.05) / 0.01);
+    minWeeksForPace = neededWeeks;
     reasons.push(
       `Goal pace ${formatPace(goalSecPerKm)} (${formatDuration(input.raceGoalTimeSec)} for ${round1(input.raceDistanceKm)} km) needs ~${Math.round(paceGapFraction * 100)}% faster running than your ${round1(input.currentPaceDistanceKm)} km median profile pace of ${formatPace(current)}. With ${round1(weeksAvailable)} weeks left, a realistic ceiling is ~${Math.round(maxPaceGainFraction * 100)}% improvement (~${neededWeeks}+ weeks would be safer). Soften the goal time or pick a later race.`,
     );
   }
 
   // Distance build: race much longer than the furthest unlocked profile
-  const longest = input.furthestUnlockedDistanceKm;
   if (longest > 0 && input.raceDistanceKm > longest * 2.2) {
     const ratio = input.raceDistanceKm / longest;
     // Rough: ~0.15–0.2× longest per week of long-run growth toward race
-    const minWeeksForDistance = Math.ceil((ratio - 1) * 5);
+    minWeeksForDistance = Math.ceil((ratio - 1) * 5);
     if (weeksAvailable < minWeeksForDistance) {
       reasons.push(
         `Race distance ${round1(input.raceDistanceKm)} km is ~${round1(ratio)}× your furthest unlocked fitness profile (${round1(longest)} km). Building that safely usually needs ~${minWeeksForDistance}+ weeks; you have ~${round1(weeksAvailable)}. Extend the timeline or choose a shorter race.`,
@@ -102,17 +115,27 @@ export function assertGoalFeasible(input: GoalFeasibilityInput): GoalFeasibility
     return {
       ok: false,
       message: `Goal looks unrealistic from your median fitness profiles. ${reasons.join(' ')}`,
-      paceGapFraction,
-      weeksAvailable,
-      maxPaceGainFraction,
+      metrics: {
+        paceGapFraction,
+        weeksAvailable,
+        maxPaceGainFraction,
+        minWeeksForPace,
+        distanceRatio,
+        minWeeksForDistance,
+      },
     };
   }
 
   return {
     ok: true,
     message: `Goal is within a realistic path from your ${round1(input.currentPaceDistanceKm)} km median profile (${formatPace(current)} → ${formatPace(goalSecPerKm)} over ~${round1(weeksAvailable)} weeks).`,
-    paceGapFraction,
-    weeksAvailable,
-    maxPaceGainFraction,
+    metrics: {
+      paceGapFraction,
+      weeksAvailable,
+      maxPaceGainFraction,
+      minWeeksForPace,
+      distanceRatio,
+      minWeeksForDistance,
+    },
   };
 }

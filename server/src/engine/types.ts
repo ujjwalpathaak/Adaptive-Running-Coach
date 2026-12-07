@@ -1,3 +1,5 @@
+import type { GoalFeasibilitySnapshot } from './goalFeasibility.js';
+
 export type TrainingPhase = 'base' | 'build' | 'peak' | 'taper';
 
 export type SessionType = 'easy' | 'quality' | 'long' | 'rest';
@@ -74,6 +76,7 @@ export interface PlanFitness {
   avgPaceSecPerKm: number | null;
   readiness: FitnessReadiness;
   note: string;
+  goalValidation?: GoalFeasibilitySnapshot;
 }
 
 export interface SyncCursor {

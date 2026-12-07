@@ -7,7 +7,10 @@ import {
   newestRun,
   runsInWindow,
 } from '../engine/fitness.js';
-import { nearestMedianFitnessProfile } from '../engine/goalFeasibility.js';
+import {
+  nearestMedianFitnessProfile,
+  type GoalFeasibilityInput,
+} from '../engine/goalFeasibility.js';
 import { dayStamp, matchRunToSession, sessionForDate } from '../engine/matcher.js';
 import { buildPaceBands } from '../engine/paces.js';
 import { daysToRace } from '../engine/phases.js';
@@ -24,6 +27,13 @@ import type {
   SessionScore,
 } from '../engine/types.js';
 import type { GarminRunRow } from '../models/garmin.js';
+import { getAthleteByGoogleSubject } from '../models/athlete.js';
+import {
+  createTrainingPlanWithSessions,
+  deleteTrainingPlan,
+  getTrainingPlanByAthleteId,
+  listPlanSessions,
+} from '../models/plan.js';
 import {
   getEvaluateInputFromRun,
 } from './garminService.js';
@@ -49,6 +59,21 @@ function getPlanState(googleSubject: string): PlanState {
     planStates.set(googleSubject, state);
   }
   return state;
+}
+
+async function loadPersistedPlan(googleSubject: string): Promise<TrainingPlan | null> {
+  const athlete = await getAthleteByGoogleSubject(googleSubject);
+  if (!athlete) return null;
+
+  const record = await getTrainingPlanByAthleteId(athlete.id);
+  if (!record) return null;
+
+  const sessions = await listPlanSessions(record.id);
+  return {
+    ...record,
+    sessions: sessions.map(({ planId: _planId, ...session }) => session),
+    audits: [],
+  };
 }
 
 function round1(n: number): number {
@@ -351,7 +376,9 @@ function rollWeekForward(plan: TrainingPlan, state: PlanState): TrainingPlan {
 }
 
 export async function getCurrentPlan(googleSubject: string): Promise<TrainingPlan | null> {
-  if (!planStates.get(googleSubject)?.activePlan) return null;
+  const state = getPlanState(googleSubject);
+  if (!state.activePlan) state.activePlan = await loadPersistedPlan(googleSubject);
+  if (!state.activePlan) return null;
   return syncPlanWithGarmin(googleSubject);
 }
 
@@ -364,6 +391,7 @@ export async function createPlan(
   input: CreatePlanInput,
 ): Promise<TrainingPlan> {
   const state = getPlanState(googleSubject);
+  if (!state.activePlan) state.activePlan = await loadPersistedPlan(googleSubject);
   if (state.activePlan) {
     throw Object.assign(new Error('An active plan already exists. End it before creating another.'), {
       status: 409,
@@ -411,7 +439,7 @@ export async function createPlan(
     );
   }
 
-  const { runs, medianProfiles } = await loadStoredPlanFitnessData(googleSubject);
+  const { athleteId, runs, medianProfiles } = await loadStoredPlanFitnessData(googleSubject);
   const gate = defaultEngineAlgorithms.fitnessProfile.assertReady(runs);
   if (!gate.ok) {
     throw Object.assign(new Error(gate.message), { status: 400 });
@@ -429,19 +457,6 @@ export async function createPlan(
 
   const daysRemaining = daysUntilRace;
   const furthestUnlockedDistanceKm = Math.max(...medianProfiles.map((profile) => profile.distanceKm));
-  const goalCheck = defaultEngineAlgorithms.goalFeasibility.evaluate({
-    raceDistanceKm: input.raceDistanceKm,
-    raceGoalTimeSec: input.raceGoalTimeSec,
-    daysToRace: daysRemaining,
-    currentPaceSecPerKm,
-    currentPaceDistanceKm: medianProfile.distanceKm,
-    furthestUnlockedDistanceKm,
-  });
-  if (!goalCheck.ok) {
-    throw Object.assign(new Error(goalCheck.message), { status: 400 });
-  }
-
-  // Seed bands from last-3 pace only (progression may nudge slightly for this week)
   const seedBands = buildPaceBands(
     input.raceDistanceKm,
     input.raceGoalTimeSec,
@@ -453,6 +468,28 @@ export async function createPlan(
     input.raceDistanceKm,
     trainingDays,
   );
+  const goalFeasibilityInput: GoalFeasibilityInput = {
+    raceDistanceKm: input.raceDistanceKm,
+    raceGoalTimeSec: input.raceGoalTimeSec,
+    daysToRace: daysRemaining,
+    currentPaceSecPerKm,
+    currentPaceDistanceKm: medianProfile.distanceKm,
+    currentProfileTimeSec: medianProfile.timeSec,
+    recentRunsMedianPaceSecPerKm: fitnessAssess.avgPaceSecPerKm,
+    calibrationRunIds: gate.qualifyingRuns.map((run) => String(run.id)),
+    furthestUnlockedDistanceKm,
+  };
+  const goalFeasibilityAlgorithm = defaultEngineAlgorithms.goalFeasibility;
+  const goalCheck = goalFeasibilityAlgorithm.evaluate(goalFeasibilityInput);
+  if (!goalCheck.ok) {
+    throw Object.assign(new Error(goalCheck.message), { status: 400 });
+  }
+  const goalValidation = {
+    algorithmId: goalFeasibilityAlgorithm.id,
+    evaluatedAt: new Date().toISOString(),
+    input: goalFeasibilityInput,
+    result: goalCheck,
+  };
 
   const progression = defaultEngineAlgorithms.progression.buildWeek({
     currentPaceSecPerKm,
@@ -527,6 +564,7 @@ export async function createPlan(
       avgPaceSecPerKm: fitnessAssess.avgPaceSecPerKm,
       readiness: fitnessAssess.readiness,
       note: `${fitnessAssess.note} ${progression.note} ${optimizationNote}`,
+      goalValidation,
     },
     startingPaceSecPerKm: currentPaceSecPerKm,
     startingDaysToRace: daysRemaining,
@@ -546,15 +584,77 @@ export async function createPlan(
       startTime: newest.startTime,
     };
   }
+
+  const planToPersist = state.activePlan;
+  try {
+    const persistedPlan = await createTrainingPlanWithSessions(
+      {
+        athleteId,
+        title: planToPersist.title,
+        raceDistanceKm: planToPersist.raceDistanceKm,
+        raceGoalTimeSec: planToPersist.raceGoalTimeSec,
+        targetDate: planToPersist.targetDate,
+        trainingDaysPerWeek: planToPersist.trainingDaysPerWeek,
+        weeklyMileageTargetKm: planToPersist.weeklyMileageTargetKm,
+        currentWeeklyMileageKm: planToPersist.currentWeeklyMileageKm,
+        focus: planToPersist.focus,
+        weekOf: planToPersist.weekOf,
+        phase: planToPersist.phase,
+        daysToRace: planToPersist.daysToRace,
+        paceBands: planToPersist.paceBands,
+        volumeBaselineKm: planToPersist.volumeBaselineKm,
+        progressiveStreak: planToPersist.progressiveStreak,
+        fatigueStreak: planToPersist.fatigueStreak,
+        adaptationStyle: planToPersist.adaptationStyle,
+        goalModel: planToPersist.goalModel,
+        syncCursor: planToPersist.syncCursor,
+        fitness: planToPersist.fitness,
+        startingPaceSecPerKm: planToPersist.startingPaceSecPerKm,
+        startingDaysToRace: planToPersist.startingDaysToRace,
+        weeksSinceStart: planToPersist.weeksSinceStart,
+        lastPaceBlend: planToPersist.lastPaceBlend,
+        progressionFocus: planToPersist.progressionFocus,
+      },
+      planToPersist.sessions,
+    );
+    const persistedSessionIds = new Map(
+      planToPersist.sessions.map((session, index) => [
+        session.id,
+        persistedPlan.sessions[index]?.id ?? session.id,
+      ]),
+    );
+    state.activePlan = {
+      ...planToPersist,
+      id: persistedPlan.plan.id,
+      sessions: persistedPlan.sessions,
+      audits: planToPersist.audits.map((audit) => ({
+        ...audit,
+        sessionId: audit.sessionId == null
+          ? null
+          : persistedSessionIds.get(audit.sessionId) ?? audit.sessionId,
+      })),
+    };
+  } catch (error) {
+    state.activePlan = null;
+    throw error;
+  }
+
   return state.activePlan;
 }
 
-export function endPlan(googleSubject: string): TrainingPlan {
+export async function endPlan(googleSubject: string): Promise<TrainingPlan> {
   const state = getPlanState(googleSubject);
+  if (!state.activePlan) state.activePlan = await loadPersistedPlan(googleSubject);
   if (!state.activePlan) {
     throw Object.assign(new Error('No active plan to end'), { status: 404 });
   }
   const ended = state.activePlan;
+  const deleted = await deleteTrainingPlan(ended.id);
+  if (!deleted) {
+    throw Object.assign(new Error('The saved plan could not be found in the database.'), {
+      status: 500,
+    });
+  }
   planStates.delete(googleSubject);
   return ended;
 }

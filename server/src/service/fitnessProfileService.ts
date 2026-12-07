@@ -36,6 +36,7 @@ export async function loadFitnessRuns(
 }
 
 export async function loadStoredPlanFitnessData(googleSubject: string): Promise<{
+  athleteId: string;
   runs: GarminRunRow[];
   medianProfiles: FitnessDistanceSummaryRow[];
 }> {
@@ -50,7 +51,7 @@ export async function loadStoredPlanFitnessData(googleSubject: string): Promise<
     listStoredGarminRunsSince(athlete.id, since),
     listUnlockedFitnessMedianRows(athlete.id),
   ]);
-  return { runs, medianProfiles };
+  return { athleteId: athlete.id, runs, medianProfiles };
 }
 
 export interface FitnessCheckResponse extends FitnessProfileResult {

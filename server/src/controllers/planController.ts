@@ -65,10 +65,10 @@ export async function createPlanController(req: Request, res: Response): Promise
   }
 }
 
-export function endPlanController(_req: Request, res: Response): void {
+export async function endPlanController(_req: Request, res: Response): Promise<void> {
   try {
     const googleSubject = requireGoogleSubject(res.locals.googleSubject);
-    const ended = endPlan(googleSubject);
+    const ended = await endPlan(googleSubject);
     res.json({ ended: true, plan: ended });
   } catch (err) {
     sendError(res, err);

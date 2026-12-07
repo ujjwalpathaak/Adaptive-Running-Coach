@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { estimateCurrentPaceSecPerKm } from './fitness.js';
 import { buildFitnessProfile, PaceExtrapolationAlgorithm } from './fitnessProfile.js';
-import { nearestMedianFitnessProfile } from './goalFeasibility.js';
+import {
+  assertGoalFeasible,
+  nearestMedianFitnessProfile,
+  type GoalFeasibilityInput,
+} from './goalFeasibility.js';
 import type { FitnessDistanceSummaryRow } from './distanceSummary.js';
 import type { GarminRunRow } from '../models/garmin.js';
 
@@ -95,4 +99,27 @@ test('plan validation selects the nearest unlocked median profile, not a best re
   ];
 
   assert.equal(nearestMedianFitnessProfile(profiles, 9)?.label, '10K');
+});
+
+test('current goal feasibility policy returns its calculations as generic metrics', () => {
+  const input: GoalFeasibilityInput = {
+    raceDistanceKm: 10,
+    raceGoalTimeSec: 3420,
+    daysToRace: 70,
+    currentPaceSecPerKm: 360,
+    currentPaceDistanceKm: 10,
+    currentProfileTimeSec: 3600,
+    recentRunsMedianPaceSecPerKm: 345,
+    calibrationRunIds: ['run-1', 'run-2', 'run-3'],
+    furthestUnlockedDistanceKm: 10,
+  };
+
+  const result = assertGoalFeasible(input);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.metrics.paceGapFraction, 0.05);
+  assert.equal(result.metrics.weeksAvailable, 10);
+  assert.ok(
+    Math.abs(Number(result.metrics.maxPaceGainFraction) - 0.15) < Number.EPSILON,
+  );
 });

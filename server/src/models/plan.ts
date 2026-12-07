@@ -225,6 +225,85 @@ export async function createTrainingPlan(
   return mapTrainingPlan(result.rows[0]);
 }
 
+export async function createTrainingPlanWithSessions(
+  input: CreateTrainingPlanInput,
+  sessions: EngineSession[],
+): Promise<{ plan: TrainingPlanRecord; sessions: EngineSession[] }> {
+  const client = await getDatabasePool().connect();
+  try {
+    await client.query('BEGIN');
+    const result = await client.query<TrainingPlanRow>(
+      `INSERT INTO training_plans (
+         athlete_id, title, race_distance_km, race_goal_time_sec, target_date,
+         training_days_per_week, weekly_mileage_target_km, current_weekly_mileage_km,
+         focus, week_of, phase, days_to_race, pace_bands, volume_baseline_km,
+         progressive_streak, fatigue_streak, fitness, sync_cursor_activity_id,
+         sync_cursor_start_time, starting_pace_sec_per_km, starting_days_to_race,
+         weeks_since_start, last_pace_blend, progression_focus
+       )
+       VALUES (
+         $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+         $13::jsonb, $14, $15, $16, $17::jsonb, $18, $19, $20,
+         $21, $22, $23, $24
+       )
+       RETURNING ${PLAN_COLUMNS}`,
+      planValues(input),
+    );
+    const plan = result.rows[0];
+    const persistedSessions: EngineSession[] = [];
+
+    for (const session of sessions) {
+      const sessionResult = await client.query<{ id: string }>(
+        `INSERT INTO plan_sessions (
+           plan_id, day, session_date, type, title, purpose, distance_km, duration_sec,
+           completed, status, prescription, expectation, linked_activity_id, last_signal,
+           last_score_summary, last_actual_pace_sec_per_km, extras
+         )
+         VALUES (
+           $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::jsonb, $12::jsonb,
+           $13, $14, $15, $16, $17::jsonb
+         )
+         RETURNING id`,
+        [
+          plan.id,
+          session.day,
+          session.date,
+          session.type,
+          session.title,
+          session.purpose,
+          session.distanceKm,
+          session.durationSec,
+          session.completed,
+          session.status,
+          JSON.stringify(session.prescription),
+          JSON.stringify(session.expectation),
+          session.linkedActivityId,
+          session.lastSignal,
+          session.lastScoreSummary,
+          session.lastActualPaceSecPerKm,
+          JSON.stringify(session.extras ?? []),
+        ],
+      );
+      persistedSessions.push({ ...session, id: sessionResult.rows[0].id });
+    }
+
+    await client.query('COMMIT');
+    return { plan: mapTrainingPlan(plan), sessions: persistedSessions };
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackError) {
+      throw new AggregateError(
+        [error, rollbackError],
+        'Failed to persist the plan and roll back the database transaction.',
+      );
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function getTrainingPlanById(id: string): Promise<TrainingPlanRecord | null> {
   const result = await getDatabasePool().query<TrainingPlanRow>(
     `SELECT ${PLAN_COLUMNS} FROM training_plans WHERE id = $1`,

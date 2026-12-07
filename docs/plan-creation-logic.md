@@ -19,13 +19,13 @@ Sign in
         → not ready: keep Garmin and Engine pages available; block Dashboard
         → ready: show pace-based estimates; allow Dashboard
     → Goal form
-    → Fetch Garmin runs again
+    → Load stored Garmin runs + fitness profiles
     → ② Calibrate current fitness (pace / longest / typical)
     → ③ Goal feasibility check  ← fails create if unrealistic
     → ④ Phase + progression (current → goal for THIS week)
     → ⑤ Bare weekly template (easy / quality / long / rest)
     → ⑥ Map this week’s runs (completed / extra / skipped / today)
-    → Locked active plan (in-memory)
+    → Persist initial plan, sessions, and validation snapshot
 ```
 
 Code entry: `createPlan` in `server/src/service/planService.ts`.
@@ -99,24 +99,29 @@ Both Fitness Check and plan creation can derive an individual run's pace from
 
 ## Step ③ — Goal feasibility (vs fitness profiles)
 
-**Module:** `server/src/engine/goalFeasibility.ts` → `assertGoalFeasible`
+**Modules:** `server/src/engine/strategies.ts` → `GoalFeasibilityAlgorithm`;
+`server/src/engine/goalFeasibility.ts` → current `assertGoalFeasible` policy
 
 Compares race goal to the closest unlocked Median fitness profile and the furthest
 unlocked profile distance. If the goal looks unachievable, **create stops** with `400`
 and a clear message (no plan is stored). If the requested race distance is shorter
 than the furthest unlocked profile, the created plan's fitness note points that out.
 
-### Pace rule
+The shared plan flow calculates both the selected profile pace and the median pace
+from the three calibration runs. Both values, plus race/profile distances and the
+calibration activity IDs, are passed to the selected algorithm. The current policy
+uses the profile pace; another policy can use the same prepared inputs.
+
+### Current pace rule
 
 - Goal pace = `raceGoalTimeSec / raceDistanceKm`.
 - Gap fraction = `(currentPace − goalPace) / currentPace` (0 if already at/faster than goal).
 - Allowed gain ≈ **1% of current pace per week available** + **5% slack**.
 - If gap &gt; allowed → error (suggest softer goal time or later race).
-- Extra guard: gap &gt; **40%** with &lt; **20 weeks** → error.
 
 ### Distance rule
 
-- If race distance &gt; **2.2 ×** longest recent run, require enough weeks to build long-run distance (`~ceil((ratio − 1) × 5)` weeks).
+- If race distance &gt; **2.2 ×** furthest unlocked Median profile distance, require enough weeks to build distance (`~ceil((ratio − 1) × 5)` weeks).
 - If not enough weeks → error (later date or shorter race).
 
 ### Date rule
@@ -125,7 +130,8 @@ than the furthest unlocked profile, the created plan's fitness note points that 
 
 ### Pass
 
-Message recorded only in logic; create continues.
+The successful evaluation's algorithm ID, inputs, result, and metrics are stored
+inside the plan's `fitness` JSONB. Rejected validations do not create a plan row.
 
 ---
 
@@ -176,13 +182,15 @@ Sync cursor advances to newest Garmin run. Out-of-week runs are **not** attached
 
 | Event | Behavior |
 |-------|----------|
-| Dashboard `GET /api/plan/current` | Fetch recent Garmin runs, match unseen runs in the current week, re-apply statuses, and roll the week if `weekOf` is stale |
+| Dashboard `GET /api/plan/current` | Load the saved initial plan if needed, fetch recent Garmin runs, match unseen runs in the current week, re-apply statuses, and roll the week if `weekOf` is stale |
 | Monday roll | Rebuild week further along path to goal; readiness from last week’s signals |
-| End plan | Clears the in-memory plan so a new create can run; it does not yet record a completed race or retain history |
+| End plan | Deletes the saved plan and its sessions so a new create can run; completed-race history is not retained |
 
-Although PostgreSQL plan tables and model helpers exist, `planService.ts` currently keeps
-the active plan in server memory. A server restart loses it; durable plan/week history is
-not wired into the engine yet.
+At creation, the initial plan row and its sessions are written transactionally to
+`training_plans` and `plan_sessions`; the validation snapshot is included in the plan's
+`fitness` JSONB. If the server restarts, that initial saved plan and its sessions are
+loaded again. Later adaptations and session updates remain in memory and are not written
+back to the database, so restart restores the original saved state.
 
 ## Replaceable algorithms
 
@@ -190,13 +198,15 @@ not wired into the engine yet.
 implementations for fitness profiling, race-time projection, goal feasibility,
 progression, weekly structure, workout prescriptions, and run evaluation.
 `createEngineAlgorithms()` composes the defaults and accepts replacements; the
-plan service uses `defaultEngineAlgorithms`. The current implementations are
+plan service uses `defaultEngineAlgorithms`. Goal feasibility receives shared
+profile and recent-run measurements and returns a generic result with policy metrics.
+The only current goal policy is `pace-gap-distance-v1`; its algorithm ID and
+validation snapshot are stored with each created plan. The current implementations are
 behavior-preserving wrappers except for the separately tested correction that
 places the quality distance slot on the matching training day.
 
-Algorithm IDs are included in fitness profile responses, but are not yet saved
-with durable plans/weeks. Per-athlete or per-plan algorithm selection is still
-an open design decision.
+Algorithm selection remains server-side; there is no per-athlete or per-plan
+selection setting.
 
 ---
 
