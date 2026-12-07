@@ -126,6 +126,9 @@ Garmin list/detail responses are cached to avoid hammering the Personal API.
 
 On this machine Redis may not be installed yet — the API still runs using memory. On a laptop with Redis at `redis://127.0.0.1:6379`, it will prefer Redis (and retry reconnect every 30s if Redis starts later).
 
+The fitness distance widget response is cached for 24 hours. Importing a new run,
+connecting Garmin, or disconnecting Garmin invalidates that athlete's cached response.
+
 ```bash
 # optional local Redis
 redis-server

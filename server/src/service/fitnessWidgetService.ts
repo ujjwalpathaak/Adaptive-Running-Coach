@@ -1,4 +1,8 @@
 import { assertFitnessReady, MIN_QUALIFYING_RUNS } from '../engine/fitness.js';
+import {
+  getFitnessWidgetCache,
+  setFitnessWidgetCache,
+} from '../helpers/fitnessWidgetCache.js';
 import type { FitnessDistanceSummaryRow } from '../engine/distanceSummary.js';
 import { getAthleteByGoogleSubject } from '../models/athlete.js';
 import {
@@ -60,12 +64,17 @@ export async function getFitnessWidget(
   googleSubject: string,
   refresh = false,
 ): Promise<FitnessWidgetResponse> {
+  if (!refresh) {
+    const cached = await getFitnessWidgetCache<FitnessWidgetResponse>(googleSubject);
+    if (cached) return cached;
+  }
+
   const athlete = await getAthleteByGoogleSubject(googleSubject);
   if (!athlete) throw Object.assign(new Error('Athlete profile was not found.'), { status: 404 });
 
   const garminConnected = await isGarminServiceConfigured(googleSubject);
   if (!garminConnected) {
-    return {
+    const response: FitnessWidgetResponse = {
       garminConnected: false,
       ready: false,
       blocker: 'Connect your Garmin Personal API key to build your fitness profile.',
@@ -73,6 +82,8 @@ export async function getFitnessWidget(
       requiredRunCount: 3,
       rows: [],
     };
+    await setFitnessWidgetCache(googleSubject, response);
+    return response;
   }
 
   const state = await getFitnessActivitySyncState(athlete.id);
@@ -81,7 +92,7 @@ export async function getFitnessWidget(
     endDate: isoDate(new Date()),
     limit: 50,
     allPages: true,
-    refresh: true,
+    refresh,
   });
   const latest = await getLatestStoredGarminActivity(athlete.id);
   await saveFitnessActivitySyncState(athlete.id, {
@@ -94,5 +105,7 @@ export async function getFitnessWidget(
   if (rowsCreated || refresh) await rebuildFitnessProfiles(athlete.id);
   const runs = await listStoredGarminActivities(athlete.id);
   const profileRows = await listUnlockedFitnessProfileRows(athlete.id);
-  return buildWidgetResponse(runs, profileRows);
+  const response = buildWidgetResponse(runs, profileRows);
+  await setFitnessWidgetCache(googleSubject, response);
+  return response;
 }
