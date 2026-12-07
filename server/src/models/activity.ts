@@ -1,6 +1,18 @@
 import { getDatabasePool } from '../helpers/database.js';
+import type { GarminRunRow } from './garmin.js';
 
 export type ActivitySource = 'garmin' | 'manual';
+
+interface StoredFitnessRunRow {
+  id: string;
+  name: string;
+  startTime: Date;
+  distanceKm: string;
+  durationSec: number;
+  avgPaceSecPerKm: string | null;
+  avgHr: number | null;
+  activityType: string;
+}
 
 export interface Activity {
   id: string;
@@ -110,6 +122,35 @@ export async function listActivitiesByAthlete(
     [athleteId, limit],
   );
   return result.rows.map(mapActivity);
+}
+
+export async function listStoredGarminRunsSince(
+  athleteId: string,
+  since: string,
+): Promise<GarminRunRow[]> {
+  const result = await getDatabasePool().query<StoredFitnessRunRow>(
+    `SELECT COALESCE(external_activity_id, id) AS id,
+            name,
+            start_time AS "startTime",
+            distance_km AS "distanceKm",
+            duration_sec AS "durationSec",
+            avg_pace_sec_per_km AS "avgPaceSecPerKm",
+            avg_hr AS "avgHr",
+            activity_type AS "activityType"
+     FROM run_activities
+     WHERE athlete_id = $1
+       AND source = 'garmin'
+       AND start_time >= $2::timestamptz
+     ORDER BY start_time DESC`,
+    [athleteId, since],
+  );
+  return result.rows.map((row) => ({
+    ...row,
+    startTime: row.startTime.toISOString(),
+    distanceKm: Number(row.distanceKm),
+    avgPaceSecPerKm:
+      row.avgPaceSecPerKm == null ? null : Number(row.avgPaceSecPerKm),
+  }));
 }
 
 export async function updateActivity(

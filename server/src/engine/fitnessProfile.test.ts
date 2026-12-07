@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { estimateCurrentPaceSecPerKm } from './fitness.js';
 import { buildFitnessProfile, PaceExtrapolationAlgorithm } from './fitnessProfile.js';
+import { nearestMedianFitnessProfile } from './goalFeasibility.js';
+import type { FitnessDistanceSummaryRow } from './distanceSummary.js';
 import type { GarminRunRow } from '../models/garmin.js';
 
 function run(id: string, startTime: string, distanceKm: number, pace: number): GarminRunRow {
@@ -83,4 +85,14 @@ test('fitness profile derives pace from duration and distance when Garmin pace i
   assert.equal(result.profile?.currentPaceSecPerKm, 330);
   assert.equal(estimateCurrentPaceSecPerKm(runs), 330);
   assert.deepEqual(result.qualifyingRuns.map((activity) => activity.paceSecPerKm), [330, 330, 330]);
+});
+
+test('plan validation selects the nearest unlocked median profile, not a best result', () => {
+  const profiles: FitnessDistanceSummaryRow[] = [
+    { label: '5K', distanceKm: 5, statistic: 'Best', timeSec: 1500, paceSecPerKm: 300, avgHr: null },
+    { label: '10K', distanceKm: 10, statistic: 'Median', timeSec: 3300, paceSecPerKm: 330, avgHr: null },
+    { label: '15K', distanceKm: 15, statistic: 'Median', timeSec: 5400, paceSecPerKm: 360, avgHr: null },
+  ];
+
+  assert.equal(nearestMedianFitnessProfile(profiles, 9)?.label, '10K');
 });

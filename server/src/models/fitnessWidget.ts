@@ -84,6 +84,13 @@ export async function listUnlockedFitnessProfileRows(
   }));
 }
 
+export async function listUnlockedFitnessMedianRows(
+  athleteId: string,
+): Promise<FitnessDistanceSummaryRow[]> {
+  const rows = await listUnlockedFitnessProfileRows(athleteId);
+  return rows.filter((row) => row.statistic === 'Median');
+}
+
 async function refreshFitnessProfileBuckets(
   athleteId: string,
   buckets: ReadonlyArray<(typeof FITNESS_DISTANCE_BUCKETS)[number]>,

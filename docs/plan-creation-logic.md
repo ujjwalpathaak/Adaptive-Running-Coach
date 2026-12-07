@@ -64,7 +64,8 @@ Constraints: one active plan at a time (409 if already active).
   median pace, longest/typical distance, and estimates for 5/10/15 km, half, and
   full marathon. Estimate formula: `median pace (sec/km) × distance (km)`.
 - These are low-confidence pace extrapolations, not race predictions. The
-  profile is generated on request and is not persisted in this milestone.
+  race-time projection is generated on request. Per-distance Median/Best rows
+  used for goal comparison are persisted in `fitness_profiles`.
 
 **Fail:** `400` — e.g. *Need at least 3 runs of 30+ minutes…*
 
@@ -72,32 +73,38 @@ Constraints: one active plan at a time (409 if already active).
 
 ## Step ② — Calibrate from last 3 runs
 
-**Modules:** `lastCalibrationRuns`, `estimateCurrentPaceSecPerKm`, `assessFitness`
+**Modules:** `lastCalibrationRuns`, `assessFitness`
 
-From the **3 most recent** qualifying runs:
+Plan validation reads stored Garmin runs from `run_activities` (last 90 days; it
+does not fetch Garmin during plan creation). The **3 most recent** qualifying runs
+still gate plan readiness and provide training-volume data. Goal comparisons use the
+unlocked Median rows in `fitness_profiles`.
 
 | Metric | How |
 |--------|-----|
-| `currentPaceSecPerKm` | Median avg pace |
-| `longestRunKm` | Max distance |
+| `currentPaceSecPerKm` | Median pace from the unlocked profile closest to the race distance |
+| `longestRunKm` | Max distance in the last 3 qualifying runs |
 | `typicalSessionKm` | Median of non-longest (floor ~4 km) |
 | `volumeBaselineKm` | ≈ longest + typical × (days − 1), adjusted by readiness |
 | `readiness` | `progress` \| `hold` \| `ease` (HR / sustainability) |
 
 This is the **field pace anchor** (where you are now). Race goal is not used as today’s easy pace.
 
-**Fail:** `400` if pace cannot be read from last 3.
+**Fail:** `400` if no unlocked Median fitness profile is available.
 
 Both Fitness Check and plan creation can derive an individual run's pace from
 `durationSec / distanceKm` when Garmin omits average pace.
 
 ---
 
-## Step ③ — Goal feasibility (vs last 3)
+## Step ③ — Goal feasibility (vs fitness profiles)
 
 **Module:** `server/src/engine/goalFeasibility.ts` → `assertGoalFeasible`
 
-Compares race goal to last-3 fitness and calendar. If the goal looks unachievable, **create stops** with `400` and a clear message (no plan is stored).
+Compares race goal to the closest unlocked Median fitness profile and the furthest
+unlocked profile distance. If the goal looks unachievable, **create stops** with `400`
+and a clear message (no plan is stored). If the requested race distance is shorter
+than the furthest unlocked profile, the created plan's fitness note points that out.
 
 ### Pace rule
 

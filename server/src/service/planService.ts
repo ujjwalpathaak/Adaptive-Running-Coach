@@ -7,7 +7,7 @@ import {
   newestRun,
   runsInWindow,
 } from '../engine/fitness.js';
-import { longestFromRuns } from '../engine/goalFeasibility.js';
+import { nearestMedianFitnessProfile } from '../engine/goalFeasibility.js';
 import { dayStamp, matchRunToSession, sessionForDate } from '../engine/matcher.js';
 import { buildPaceBands } from '../engine/paces.js';
 import { daysToRace } from '../engine/phases.js';
@@ -27,7 +27,7 @@ import type { GarminRunRow } from '../models/garmin.js';
 import {
   getEvaluateInputFromRun,
 } from './garminService.js';
-import { loadFitnessRuns } from './fitnessProfileService.js';
+import { loadFitnessRuns, loadStoredPlanFitnessData } from './fitnessProfileService.js';
 import type {
   CreatePlanInput,
   EvaluateRunInput,
@@ -60,6 +60,35 @@ function median(nums: number[]): number | null {
   const sorted = [...nums].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+}
+
+function goalOptimizationNote(
+  raceDistanceKm: number,
+  raceGoalTimeSec: number,
+  currentEquivalentTimeSec: number,
+  furthestUnlockedDistanceKm: number,
+): string {
+  const timeOptimization = raceGoalTimeSec < currentEquivalentTimeSec;
+  const distanceOptimization = raceDistanceKm > furthestUnlockedDistanceKm;
+  const focus =
+    timeOptimization && distanceOptimization
+      ? 'time and distance'
+      : timeOptimization
+        ? 'time'
+        : distanceOptimization
+          ? 'distance'
+          : 'no additional time or distance';
+  const notes = [`Goal focus: ${focus}.`];
+
+  if (raceDistanceKm < furthestUnlockedDistanceKm) {
+    notes.push(
+      `Your planned ${round1(raceDistanceKm)} km is shorter than your furthest unlocked fitness profile (${round1(furthestUnlockedDistanceKm)} km).`,
+    );
+  }
+  if (!timeOptimization) {
+    notes.push('Your goal time is at or slower than the current median estimate for this distance.');
+  }
+  return notes.join(' ');
 }
 
 /**
@@ -382,27 +411,31 @@ export async function createPlan(
     );
   }
 
-  const runs = await loadFitnessRuns(googleSubject, true);
+  const { runs, medianProfiles } = await loadStoredPlanFitnessData(googleSubject);
   const gate = defaultEngineAlgorithms.fitnessProfile.assertReady(runs);
   if (!gate.ok) {
     throw Object.assign(new Error(gate.message), { status: 400 });
   }
 
-  const currentPaceSecPerKm = defaultEngineAlgorithms.fitnessProfile.estimateCurrentPace(runs);
-  if (currentPaceSecPerKm == null) {
-    throw Object.assign(new Error('Could not read pace from your last 3 runs'), { status: 400 });
+  const medianProfile = nearestMedianFitnessProfile(medianProfiles, input.raceDistanceKm);
+  if (!medianProfile) {
+    throw Object.assign(
+      new Error('No unlocked median fitness profile is available. Sync a standard-distance run before creating a plan.'),
+      { status: 400 },
+    );
   }
+  const currentPaceSecPerKm =
+    medianProfile.paceSecPerKm ?? Math.round(medianProfile.timeSec / medianProfile.distanceKm);
 
   const daysRemaining = daysUntilRace;
-  const longestRunKm = longestFromRuns(runs);
+  const furthestUnlockedDistanceKm = Math.max(...medianProfiles.map((profile) => profile.distanceKm));
   const goalCheck = defaultEngineAlgorithms.goalFeasibility.evaluate({
     raceDistanceKm: input.raceDistanceKm,
     raceGoalTimeSec: input.raceGoalTimeSec,
-    targetDate: input.targetDate,
     daysToRace: daysRemaining,
-    calibrationRuns: gate.qualifyingRuns,
     currentPaceSecPerKm,
-    longestRunKm,
+    currentPaceDistanceKm: medianProfile.distanceKm,
+    furthestUnlockedDistanceKm,
   });
   if (!goalCheck.ok) {
     throw Object.assign(new Error(goalCheck.message), { status: 400 });
@@ -436,6 +469,14 @@ export async function createPlan(
     previousVolumeBaselineKm: fitnessAssess.volumeBaselineKm,
     previousPaceBlend: 0,
   });
+  const optimizationNote = goalOptimizationNote(
+    input.raceDistanceKm,
+    input.raceGoalTimeSec,
+    Math.abs(medianProfile.distanceKm - input.raceDistanceKm) <= 0.1
+      ? medianProfile.timeSec
+      : currentPaceSecPerKm * input.raceDistanceKm,
+    furthestUnlockedDistanceKm,
+  );
 
   const weekOf = mondayOf();
   const week = defaultEngineAlgorithms.weeklyStructure.build({
@@ -485,7 +526,7 @@ export async function createPlan(
       longestRunKm: fitnessAssess.longestRunKm,
       avgPaceSecPerKm: fitnessAssess.avgPaceSecPerKm,
       readiness: fitnessAssess.readiness,
-      note: `${fitnessAssess.note} ${progression.note}`,
+      note: `${fitnessAssess.note} ${progression.note} ${optimizationNote}`,
     },
     startingPaceSecPerKm: currentPaceSecPerKm,
     startingDaysToRace: daysRemaining,

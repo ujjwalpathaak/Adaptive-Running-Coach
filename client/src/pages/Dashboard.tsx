@@ -178,9 +178,10 @@ export function Dashboard() {
           <p className="dash__eyebrow">No active plan</p>
           <h1 id="setup-heading">Set up your training plan</h1>
           <p className="dash__section-support">
-            Uses your last 3 runs (30+ min) to calibrate current fitness, then builds a week on the
-            path toward your race goal. After start, the plan is locked; new runs sync when you open
-            the dashboard; weeks advance toward the goal on Mondays.
+            Uses your last 3 runs (30+ min) for readiness and training-volume assessment, and your
+            unlocked median distance profiles to check the goal pace and distance. After start, the
+            plan is locked; new runs sync when you open the dashboard; weeks advance toward the goal
+            on Mondays.
           </p>
 
           <div className="setup-requirements" aria-label="Minimum requirements to start a plan">
@@ -197,8 +198,8 @@ export function Dashboard() {
               <li>Race date at least {MIN_LEAD_DAYS_TO_RACE} days from today</li>
               <li>Race distance at least {MIN_RACE_DISTANCE_KM} km</li>
               <li>
-                Goal time must be realistic from your last 3 runs — overly ambitious goals are
-                rejected with guidance
+                Goal time must be realistic from your median fitness profile — overly ambitious
+                goals are rejected with guidance
               </li>
             </ul>
           </div>
