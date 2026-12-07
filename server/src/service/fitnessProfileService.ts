@@ -1,6 +1,7 @@
 import { FITNESS_WINDOW_DAYS } from '../engine/fitness.js';
 import { defaultEngineAlgorithms } from '../engine/strategies.js';
 import type { FitnessProfileResult } from '../engine/fitnessProfile.js';
+import { getAthleteByGoogleSubject } from '../models/athlete.js';
 import type { GarminRunRow } from '../models/garmin.js';
 import { getRuns, isGarminServiceConfigured } from './garminService.js';
 
@@ -35,6 +36,9 @@ export async function getFitnessCheck(
   googleSubject: string,
   refresh = false,
 ): Promise<FitnessCheckResponse> {
+  const athlete = await getAthleteByGoogleSubject(googleSubject);
+  if (!athlete) throw Object.assign(new Error('Athlete profile was not found.'), { status: 404 });
+
   const garminConnected = await isGarminServiceConfigured(googleSubject);
   if (!garminConnected) {
     return {
@@ -49,11 +53,9 @@ export async function getFitnessCheck(
   }
 
   const runs = await loadFitnessRuns(googleSubject, refresh);
-  return {
-    garminConnected: true,
-    ...defaultEngineAlgorithms.fitnessProfile.buildProfile(
-      runs,
-      defaultEngineAlgorithms.raceTimeProjection,
-    ),
-  };
+  const result: FitnessProfileResult = defaultEngineAlgorithms.fitnessProfile.buildProfile(
+    runs,
+    defaultEngineAlgorithms.raceTimeProjection,
+  );
+  return { garminConnected: true, ...result };
 }

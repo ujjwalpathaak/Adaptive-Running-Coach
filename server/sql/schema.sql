@@ -6,6 +6,19 @@ CREATE TABLE IF NOT EXISTS athletes (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS fitness_profiles (
+  athlete_id UUID NOT NULL REFERENCES athletes(id) ON DELETE CASCADE,
+  distance_label TEXT NOT NULL,
+  distance_km NUMERIC(8, 4) NOT NULL CHECK (distance_km > 0),
+  statistic TEXT NOT NULL CHECK (statistic IN ('Median', 'Best')),
+  unlocked BOOLEAN NOT NULL DEFAULT FALSE,
+  time_sec INTEGER CHECK (time_sec > 0),
+  pace_sec_per_km NUMERIC(8, 2) CHECK (pace_sec_per_km > 0),
+  avg_hr SMALLINT CHECK (avg_hr > 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (athlete_id, distance_km, statistic)
+);
+
 CREATE TABLE IF NOT EXISTS auth_sessions (
   token_hash CHAR(64) PRIMARY KEY,
   athlete_id UUID NOT NULL REFERENCES athletes(id) ON DELETE CASCADE,

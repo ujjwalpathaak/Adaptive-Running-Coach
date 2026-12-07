@@ -1,12 +1,13 @@
 import { assertFitnessReady, MIN_QUALIFYING_RUNS } from '../engine/fitness.js';
-import { summarizeFitnessDistances, type FitnessDistanceSummaryRow } from '../engine/distanceSummary.js';
-import { FITNESS_WIDGET_CACHE_TTL_SEC, fitnessWidgetCacheKey } from '../helpers/fitnessWidgetCache.js';
-import { cacheGet, cacheSet } from '../helpers/redisCache.js';
+import type { FitnessDistanceSummaryRow } from '../engine/distanceSummary.js';
 import { getAthleteByGoogleSubject } from '../models/athlete.js';
 import {
+  ensureFitnessProfileRows,
   getFitnessActivitySyncState,
   getLatestStoredGarminActivity,
+  listUnlockedFitnessProfileRows,
   listStoredGarminActivities,
+  rebuildFitnessProfiles,
   saveFitnessActivitySyncState,
 } from '../models/fitnessWidget.js';
 import { getRuns, isGarminServiceConfigured } from './garminService.js';
@@ -39,6 +40,7 @@ function syncStartDate(
 
 function buildWidgetResponse(
   runs: Awaited<ReturnType<typeof listStoredGarminActivities>>,
+  rows: FitnessDistanceSummaryRow[],
 ): FitnessWidgetResponse {
   const recentCutoff = Date.now() - FITNESS_READINESS_DAYS * 24 * 60 * 60 * 1000;
   const recentRuns = runs.filter((run) => Date.parse(run.startTime) >= recentCutoff);
@@ -50,7 +52,7 @@ function buildWidgetResponse(
     blocker: readiness.ok ? null : readiness.message,
     qualifyingRunCount: readiness.qualifyingRuns.length,
     requiredRunCount: MIN_QUALIFYING_RUNS,
-    rows: summarizeFitnessDistances(runs),
+    rows,
   };
 }
 
@@ -74,7 +76,7 @@ export async function getFitnessWidget(
   }
 
   const state = await getFitnessActivitySyncState(athlete.id);
-  const syncResult = await getRuns(googleSubject, {
+  await getRuns(googleSubject, {
     startDate: syncStartDate(state),
     endDate: isoDate(new Date()),
     limit: 50,
@@ -88,14 +90,9 @@ export async function getFitnessWidget(
     lastActivityStartTime: latest?.startTime ?? null,
   });
 
-  const key = fitnessWidgetCacheKey(athlete.id);
-  if (!refresh && syncResult.newRunsCount === 0) {
-    const cached = await cacheGet<FitnessWidgetResponse>(key);
-    if (cached) return cached;
-  }
-
+  const rowsCreated = await ensureFitnessProfileRows(athlete.id);
+  if (rowsCreated || refresh) await rebuildFitnessProfiles(athlete.id);
   const runs = await listStoredGarminActivities(athlete.id);
-  const response = buildWidgetResponse(runs);
-  await cacheSet(key, response, FITNESS_WIDGET_CACHE_TTL_SEC);
-  return response;
+  const profileRows = await listUnlockedFitnessProfileRows(athlete.id);
+  return buildWidgetResponse(runs, profileRows);
 }

@@ -239,18 +239,32 @@
 
 .setup-form__row {
   display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 0.85rem;
   width: 100%;
 }
 
-.setup-form > button {
-  align-self: flex-start;
+.setup-form__goal-time {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
 }
 
-@media (min-width: 560px) {
-  .setup-form__row {
-    grid-template-columns: 1fr 1fr;
-  }
+.setup-form__goal-time legend {
+  margin-bottom: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--color-sage);
+}
+
+.setup-form__goal-time > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+}
+
+.setup-form > button {
+  align-self: flex-start;
 }
 
 .dash__grid {

@@ -10,7 +10,6 @@ import {
   formatDuration,
   formatPace,
   formatPaceBand,
-  parseClockToSeconds,
   todayStamp,
 } from '../utils/format'
 import './Dashboard.css'
@@ -18,7 +17,8 @@ import './Dashboard.css'
 const emptySetup = {
   title: '',
   raceDistanceKm: '21.1',
-  raceGoalTime: '01:45',
+  raceGoalHours: '1',
+  raceGoalMinutes: '45',
   targetDate: '',
   trainingDaysPerWeek: 3,
 }
@@ -80,10 +80,19 @@ export function Dashboard() {
     try {
       setSaving(true)
       setError(null)
-      const raceGoalTimeSec = parseClockToSeconds(setup.raceGoalTime)
-      if (!Number.isFinite(raceGoalTimeSec) || raceGoalTimeSec <= 0) {
-        throw new Error('Enter a valid race goal time as HH:MM')
+      const raceGoalHours = Number(setup.raceGoalHours)
+      const raceGoalMinutes = Number(setup.raceGoalMinutes)
+      if (
+        !Number.isInteger(raceGoalHours)
+        || raceGoalHours < 0
+        || !Number.isInteger(raceGoalMinutes)
+        || raceGoalMinutes < 0
+        || raceGoalMinutes > 59
+      ) {
+        throw new Error('Enter valid race goal hours and minutes')
       }
+      const raceGoalTimeSec = (raceGoalHours * 60 + raceGoalMinutes) * 60
+      if (raceGoalTimeSec <= 0) throw new Error('Race goal time must be greater than 0')
 
       const trainingDays = Math.min(
         MAX_TRAINING_DAYS,
@@ -217,15 +226,35 @@ export function Dashboard() {
                   required
                 />
               </label>
-              <label>
-                Race goal time (HH:MM)
-                <input
-                  type="time"
-                  value={setup.raceGoalTime}
-                  onChange={(e) => setSetup((s) => ({ ...s, raceGoalTime: e.target.value }))}
-                  required
-                />
-              </label>
+              <fieldset className="setup-form__goal-time">
+                <legend>Race goal time</legend>
+                <div>
+                  <label>
+                    Hours
+                    <input
+                      type="number"
+                      min="0"
+                      max="99"
+                      step="1"
+                      value={setup.raceGoalHours}
+                      onChange={(e) => setSetup((s) => ({ ...s, raceGoalHours: e.target.value }))}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Minutes
+                    <input
+                      type="number"
+                      min="0"
+                      max="59"
+                      step="1"
+                      value={setup.raceGoalMinutes}
+                      onChange={(e) => setSetup((s) => ({ ...s, raceGoalMinutes: e.target.value }))}
+                      required
+                    />
+                  </label>
+                </div>
+              </fieldset>
             </div>
             <label>
               Target race date

@@ -172,7 +172,6 @@ export interface ProjectedRaceTime {
 
 export interface FitnessProfile {
   algorithmId: string
-  projectionAlgorithmId: string
   assessedAt: string
   currentPaceSecPerKm: number
   longestRunKm: number

@@ -13,7 +13,6 @@ export interface ProjectedRaceTime {
 }
 
 export interface RaceTimeProjectionAlgorithm {
-  readonly id: string;
   project(medianPaceSecPerKm: number): ProjectedRaceTime[];
 }
 
@@ -27,7 +26,6 @@ export interface FitnessRunSummary {
 
 export interface FitnessProfile {
   algorithmId: string;
-  projectionAlgorithmId: string;
   assessedAt: string;
   currentPaceSecPerKm: number;
   longestRunKm: number;
@@ -83,8 +81,6 @@ function summarizeRun(run: GarminRunRow): FitnessRunSummary | null {
 }
 
 export class PaceExtrapolationAlgorithm implements RaceTimeProjectionAlgorithm {
-  readonly id = 'median-pace-times-distance-v1';
-
   project(medianPaceSecPerKm: number): ProjectedRaceTime[] {
     return TARGET_DISTANCES.map(({ label, distanceKm }) => ({
       label,
@@ -152,7 +148,6 @@ export function buildFitnessProfile(
     qualifyingRuns: qualifyingRunSummaries,
     profile: {
       algorithmId,
-      projectionAlgorithmId: projectionAlgorithm.id,
       assessedAt: new Date().toISOString(),
       currentPaceSecPerKm: Math.round(medianPace),
       longestRunKm,

@@ -35,6 +35,18 @@ database with:
 psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/schema.sql
 ```
 
+Reapplying `sql/schema.sql` to a new database creates the per-distance
+`fitness_profiles` table. To migrate an existing database from the previous
+fitness profile layout:
+
+```bash
+psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/migrations/20261208_fitness_profiles_by_distance.sql
+```
+
+Each athlete gets two rows for each standard distance (Median and Best). A distance
+is unlocked when a matching run exists. Its summaries are recalculated from
+`run_activities` when a new matching activity is imported.
+
 The models expose database CRUD helpers. `/api/health` and `POST /api/auth/session` are
 public; other API routes require an authenticated session. Reapplying the schema creates
 new tables such as Garmin fitness sync state and per-distance cursors without seeding rows.

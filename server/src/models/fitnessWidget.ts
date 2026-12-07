@@ -1,6 +1,13 @@
 import { getDatabasePool } from '../helpers/database.js';
-import { FITNESS_DISTANCE_BUCKETS, FITNESS_DISTANCE_TOLERANCE_KM } from '../engine/distanceSummary.js';
+import {
+  FITNESS_DISTANCE_BUCKETS,
+  FITNESS_DISTANCE_TOLERANCE_KM,
+  summarizeFitnessDistances,
+  type FitnessDistanceSummaryRow,
+} from '../engine/distanceSummary.js';
 import type { GarminRunRow } from './garmin.js';
+
+const FITNESS_PROFILE_STATISTICS = ['Median', 'Best'] as const;
 
 export interface FitnessActivitySyncState {
   initialSyncCompleted: boolean;
@@ -25,6 +32,140 @@ interface StoredFitnessRunRow {
   avgPaceSecPerKm: string | null;
   avgHr: number | null;
   activityType: string;
+}
+
+interface FitnessProfileSummaryRow extends Omit<FitnessDistanceSummaryRow, 'distanceKm' | 'paceSecPerKm'> {
+  distanceKm: string;
+  paceSecPerKm: string | null;
+}
+
+export async function ensureFitnessProfileRows(athleteId: string): Promise<boolean> {
+  const values: unknown[] = [];
+  const placeholders: string[] = [];
+
+  for (const bucket of FITNESS_DISTANCE_BUCKETS) {
+    for (const statistic of FITNESS_PROFILE_STATISTICS) {
+      const base = values.length;
+      values.push(athleteId, bucket.label, bucket.distanceKm, statistic);
+      placeholders.push(`($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4})`);
+    }
+  }
+
+  const result = await getDatabasePool().query(
+    `INSERT INTO fitness_profiles (athlete_id, distance_label, distance_km, statistic)
+     VALUES ${placeholders.join(', ')}
+     ON CONFLICT (athlete_id, distance_km, statistic) DO NOTHING
+     RETURNING athlete_id`,
+    values,
+  );
+  return result.rowCount !== 0;
+}
+
+export async function listUnlockedFitnessProfileRows(
+  athleteId: string,
+): Promise<FitnessDistanceSummaryRow[]> {
+  const result = await getDatabasePool().query<FitnessProfileSummaryRow>(
+    `SELECT distance_label AS label,
+            distance_km AS "distanceKm",
+            statistic,
+            time_sec AS "timeSec",
+            pace_sec_per_km AS "paceSecPerKm",
+            avg_hr AS "avgHr"
+     FROM fitness_profiles
+     WHERE athlete_id = $1 AND unlocked = TRUE
+     ORDER BY distance_km,
+              CASE statistic WHEN 'Median' THEN 0 ELSE 1 END`,
+    [athleteId],
+  );
+  return result.rows.map((row) => ({
+    ...row,
+    distanceKm: Number(row.distanceKm),
+    paceSecPerKm: row.paceSecPerKm == null ? null : Number(row.paceSecPerKm),
+  }));
+}
+
+async function refreshFitnessProfileBuckets(
+  athleteId: string,
+  buckets: ReadonlyArray<(typeof FITNESS_DISTANCE_BUCKETS)[number]>,
+): Promise<void> {
+  const pool = getDatabasePool();
+  for (const bucket of buckets) {
+    const result = await pool.query<StoredFitnessRunRow>(
+      `SELECT external_activity_id AS id,
+              name,
+              start_time AS "startTime",
+              distance_km AS "distanceKm",
+              duration_sec AS "durationSec",
+              avg_pace_sec_per_km AS "avgPaceSecPerKm",
+              avg_hr AS "avgHr",
+              activity_type AS "activityType"
+       FROM run_activities
+       WHERE athlete_id = $1
+         AND source = 'garmin'
+         AND activity_type = 'running'
+         AND external_activity_id IS NOT NULL
+         AND ABS(distance_km - $2) <= $3
+       ORDER BY start_time DESC`,
+      [athleteId, bucket.distanceKm, FITNESS_DISTANCE_TOLERANCE_KM],
+    );
+    const runs: GarminRunRow[] = result.rows.map((row) => ({
+      ...row,
+      startTime: row.startTime.toISOString(),
+      distanceKm: Number(row.distanceKm),
+      avgPaceSecPerKm:
+        row.avgPaceSecPerKm == null ? null : Number(row.avgPaceSecPerKm),
+    }));
+    const summaries = summarizeFitnessDistances(runs).filter(
+      (row) => row.distanceKm === bucket.distanceKm,
+    );
+
+    for (const statistic of FITNESS_PROFILE_STATISTICS) {
+      const summary = summaries.find((row) => row.statistic === statistic);
+      await pool.query(
+        `UPDATE fitness_profiles
+         SET unlocked = $4,
+             time_sec = $5,
+             pace_sec_per_km = $6,
+             avg_hr = $7,
+             updated_at = NOW()
+         WHERE athlete_id = $1 AND distance_km = $2 AND statistic = $3`,
+        [
+          athleteId,
+          bucket.distanceKm,
+          statistic,
+          summary != null,
+          summary?.timeSec ?? null,
+          summary?.paceSecPerKm ?? null,
+          summary?.avgHr ?? null,
+        ],
+      );
+    }
+  }
+}
+
+export async function refreshFitnessProfilesForRuns(
+  athleteId: string,
+  runs: GarminRunRow[],
+): Promise<void> {
+  const buckets = FITNESS_DISTANCE_BUCKETS.filter((bucket) =>
+    runs.some(
+      (run) =>
+        run.distanceKm > 0 &&
+        Math.abs(run.distanceKm - bucket.distanceKm) <= FITNESS_DISTANCE_TOLERANCE_KM,
+    ),
+  );
+  if (buckets.length === 0) return;
+
+  const rowsCreated = await ensureFitnessProfileRows(athleteId);
+  await refreshFitnessProfileBuckets(
+    athleteId,
+    rowsCreated ? FITNESS_DISTANCE_BUCKETS : buckets,
+  );
+}
+
+export async function rebuildFitnessProfiles(athleteId: string): Promise<void> {
+  await ensureFitnessProfileRows(athleteId);
+  await refreshFitnessProfileBuckets(athleteId, FITNESS_DISTANCE_BUCKETS);
 }
 
 export async function getFitnessActivitySyncState(
@@ -125,10 +266,12 @@ export async function persistGarminActivities(
     insertedIds.push(...result.rows.map((row) => row.externalActivityId));
   }
 
-  if (insertedIds.length === 0) return [];
   const insertedSet = new Set(insertedIds);
   const insertedRuns = validRuns.filter((run) => insertedSet.has(run.id));
-  await persistFitnessDistanceCursors(athleteId, insertedRuns);
+  if (insertedRuns.length > 0) {
+    await persistFitnessDistanceCursors(athleteId, insertedRuns);
+  }
+  await refreshFitnessProfilesForRuns(athleteId, validRuns);
   return insertedRuns;
 }
 

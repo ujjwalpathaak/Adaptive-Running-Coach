@@ -1,5 +1,4 @@
 import { getCacheMode } from '../helpers/redisCache.js';
-import { invalidateFitnessWidgetCache } from '../helpers/fitnessWidgetCache.js';
 import { decryptSecret, encryptSecret } from '../helpers/secretEncryption.js';
 import { httpError } from '../helpers/httpErrors.js';
 import { lateFadeFromLaps } from '../engine/fade.js';
@@ -68,7 +67,6 @@ export async function connectGarmin(googleSubject: string, apiKey: string) {
   const connection = await saveGarminConnection(athlete.id, encryptedApiKey);
   clearGarminTokenCache(athlete.id);
   await clearCachedGarminData(athlete.id);
-  await invalidateFitnessWidgetCache(athlete.id);
   return { connected: true, connectedAt: connection.connectedAt };
 }
 
@@ -77,7 +75,6 @@ export async function disconnectGarmin(googleSubject: string) {
   const disconnected = await deleteGarminConnection(athlete.id);
   clearGarminTokenCache(athlete.id);
   await clearCachedGarminData(athlete.id);
-  await invalidateFitnessWidgetCache(athlete.id);
   return { disconnected };
 }
 
@@ -104,7 +101,6 @@ export async function getRuns(
     apiKey,
   });
   const insertedRuns = await persistGarminActivities(athleteId, result.runs);
-  if (insertedRuns.length > 0) await invalidateFitnessWidgetCache(athleteId);
   return { ...result, newRunsCount: insertedRuns.length };
 }
 
