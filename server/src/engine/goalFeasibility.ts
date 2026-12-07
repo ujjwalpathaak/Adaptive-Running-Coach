@@ -4,9 +4,12 @@ export interface GoalFeasibilityInput {
   raceDistanceKm: number;
   raceGoalTimeSec: number;
   daysToRace: number;
+  trainingDaysPerWeek: number;
   currentPaceSecPerKm: number;
   currentPaceDistanceKm: number;
   currentProfileTimeSec: number;
+  currentProfileMedianPaceSecPerKm: number;
+  currentProfileBestPaceSecPerKm: number | null;
   recentRunsMedianPaceSecPerKm: number | null;
   calibrationRunIds: string[];
   furthestUnlockedDistanceKm: number;
@@ -25,6 +28,14 @@ export interface GoalFeasibilitySnapshot {
   evaluatedAt: string;
   input: GoalFeasibilityInput;
   result: GoalFeasibilityResult;
+}
+
+export interface GoalFitnessBaseline {
+  medianProfile: FitnessDistanceSummaryRow;
+  bestProfile: FitnessDistanceSummaryRow | null;
+  medianPaceSecPerKm: number;
+  bestPaceSecPerKm: number | null;
+  currentPaceSecPerKm: number;
 }
 
 function round1(n: number): number {
@@ -62,6 +73,36 @@ export function nearestMedianFitnessProfile(
   return medians[0] ?? null;
 }
 
+export function selectGoalFitnessBaseline(
+  profiles: FitnessDistanceSummaryRow[],
+  targetDistanceKm: number,
+): GoalFitnessBaseline | null {
+  const medianProfile = nearestMedianFitnessProfile(profiles, targetDistanceKm);
+  if (!medianProfile) return null;
+
+  const pace = (profile: FitnessDistanceSummaryRow) =>
+    Math.round(profile.paceSecPerKm ?? profile.timeSec / profile.distanceKm);
+  const medianPaceSecPerKm = pace(medianProfile);
+  const bestProfile =
+    profiles.find(
+      (profile) =>
+        profile.statistic === 'Best' &&
+        profile.distanceKm === medianProfile.distanceKm &&
+        profile.timeSec > 0,
+    ) ?? null;
+  const bestPaceSecPerKm = bestProfile ? pace(bestProfile) : null;
+
+  return {
+    medianProfile,
+    bestProfile,
+    medianPaceSecPerKm,
+    bestPaceSecPerKm,
+    currentPaceSecPerKm: Math.round(
+      (medianPaceSecPerKm + (bestPaceSecPerKm ?? medianPaceSecPerKm)) / 2,
+    ),
+  };
+}
+
 /**
  * Check whether the race goal looks achievable from stored median fitness profiles
  * given days remaining. Unrealistic goals fail create with a clear error.
@@ -74,8 +115,10 @@ export function nearestMedianFitnessProfile(
 export function assertGoalFeasible(input: GoalFeasibilityInput): GoalFeasibilityResult {
   const goalSecPerKm = input.raceGoalTimeSec / input.raceDistanceKm;
   const weeksAvailable = Math.max(0, input.daysToRace / 7);
-  // ~1% pace improvement per week is aggressive for recreational; +5% slack
-  const maxPaceGainFraction = weeksAvailable * 0.01 + 0.05;
+  const effectiveTrainingDays = Math.min(Math.max(input.trainingDaysPerWeek, 2), 4);
+  // Three days/week is the baseline; cap extra frequency so gains do not scale linearly.
+  const paceImprovementPerWeekFraction = (effectiveTrainingDays / 3) * 0.015;
+  const maxPaceGainFraction = weeksAvailable * paceImprovementPerWeekFraction + 0.05;
 
   const current = input.currentPaceSecPerKm;
   const paceGapFraction =
@@ -92,10 +135,12 @@ export function assertGoalFeasible(input: GoalFeasibilityInput): GoalFeasibility
   }
 
   if (paceGapFraction > maxPaceGainFraction) {
-    const neededWeeks = Math.ceil(Math.max(0, paceGapFraction - 0.05) / 0.01);
+    const neededWeeks = Math.ceil(
+      Math.max(0, paceGapFraction - 0.05) / paceImprovementPerWeekFraction,
+    );
     minWeeksForPace = neededWeeks;
     reasons.push(
-      `Goal pace ${formatPace(goalSecPerKm)} (${formatDuration(input.raceGoalTimeSec)} for ${round1(input.raceDistanceKm)} km) needs ~${Math.round(paceGapFraction * 100)}% faster running than your ${round1(input.currentPaceDistanceKm)} km median profile pace of ${formatPace(current)}. With ${round1(weeksAvailable)} weeks left, a realistic ceiling is ~${Math.round(maxPaceGainFraction * 100)}% improvement (~${neededWeeks}+ weeks would be safer). Soften the goal time or pick a later race.`,
+      `Goal pace ${formatPace(goalSecPerKm)} (${formatDuration(input.raceGoalTimeSec)} for ${round1(input.raceDistanceKm)} km) needs ~${Math.round(paceGapFraction * 100)}% faster running than your ${round1(input.currentPaceDistanceKm)} km Best/Median average profile pace of ${formatPace(current)}. With ${round1(weeksAvailable)} weeks left and ${input.trainingDaysPerWeek} training days per week, a realistic ceiling is ~${Math.round(maxPaceGainFraction * 100)}% improvement (~${neededWeeks}+ weeks would be safer). Soften the goal time or pick a later race.`,
     );
   }
 
@@ -118,6 +163,8 @@ export function assertGoalFeasible(input: GoalFeasibilityInput): GoalFeasibility
       metrics: {
         paceGapFraction,
         weeksAvailable,
+        trainingDaysPerWeek: input.trainingDaysPerWeek,
+        paceImprovementPerWeekFraction,
         maxPaceGainFraction,
         minWeeksForPace,
         distanceRatio,
@@ -128,10 +175,12 @@ export function assertGoalFeasible(input: GoalFeasibilityInput): GoalFeasibility
 
   return {
     ok: true,
-    message: `Goal is within a realistic path from your ${round1(input.currentPaceDistanceKm)} km median profile (${formatPace(current)} → ${formatPace(goalSecPerKm)} over ~${round1(weeksAvailable)} weeks).`,
+    message: `Goal is within a realistic path from your ${round1(input.currentPaceDistanceKm)} km Best/Median average profile (${formatPace(current)} → ${formatPace(goalSecPerKm)} over ~${round1(weeksAvailable)} weeks at ${input.trainingDaysPerWeek} training days per week).`,
     metrics: {
       paceGapFraction,
       weeksAvailable,
+      trainingDaysPerWeek: input.trainingDaysPerWeek,
+      paceImprovementPerWeekFraction,
       maxPaceGainFraction,
       minWeeksForPace,
       distanceRatio,

@@ -7,7 +7,7 @@ import { listStoredGarminRunsSince } from '../models/activity.js';
 import type { GarminRunRow } from '../models/garmin.js';
 import {
   ensureFitnessProfileRows,
-  listUnlockedFitnessMedianRows,
+  listUnlockedFitnessProfileRows,
   rebuildFitnessProfiles,
 } from '../models/fitnessWidget.js';
 import { getRuns, isGarminServiceConfigured } from './garminService.js';
@@ -38,7 +38,7 @@ export async function loadFitnessRuns(
 export async function loadStoredPlanFitnessData(googleSubject: string): Promise<{
   athleteId: string;
   runs: GarminRunRow[];
-  medianProfiles: FitnessDistanceSummaryRow[];
+  fitnessProfiles: FitnessDistanceSummaryRow[];
 }> {
   const athlete = await getAthleteByGoogleSubject(googleSubject);
   if (!athlete) throw Object.assign(new Error('Athlete profile was not found.'), { status: 404 });
@@ -47,11 +47,11 @@ export async function loadStoredPlanFitnessData(googleSubject: string): Promise<
   const rowsCreated = await ensureFitnessProfileRows(athlete.id);
   if (rowsCreated) await rebuildFitnessProfiles(athlete.id);
 
-  const [runs, medianProfiles] = await Promise.all([
+  const [runs, fitnessProfiles] = await Promise.all([
     listStoredGarminRunsSince(athlete.id, since),
-    listUnlockedFitnessMedianRows(athlete.id),
+    listUnlockedFitnessProfileRows(athlete.id),
   ]);
-  return { athleteId: athlete.id, runs, medianProfiles };
+  return { athleteId: athlete.id, runs, fitnessProfiles };
 }
 
 export interface FitnessCheckResponse extends FitnessProfileResult {

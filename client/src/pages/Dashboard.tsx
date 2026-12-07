@@ -309,17 +309,7 @@ export function Dashboard() {
               </p>
               <p className="dash__goal-meta">
                 {plan.trainingDaysPerWeek} training days · {plan.weeklyMileageTargetKm} km planned /
-                week · race goal pace {formatPace(plan.paceBands.goalSecPerKm)} (target — not today’s
-                training)
-              </p>
-              <p className="dash__fitness">
-                Assessed from {plan.fitness.qualifyingRunCount} runs · longest{' '}
-                {plan.fitness.longestRunKm} km · typical ~{plan.fitness.typicalSessionKm ?? '—'} km
-                · ~{plan.fitness.recentWeeklyKm} km/week · readiness {plan.fitness.readiness}
-                {plan.fitness.avgPaceSecPerKm != null
-                  ? ` · recent pace ${formatPace(plan.fitness.avgPaceSecPerKm)}`
-                  : ''}
-                . {plan.fitness.note}
+                week · race goal pace {formatPace(plan.paceBands.goalSecPerKm)}
               </p>
               <div className="pace-bands" aria-label="Training pace bands from recent runs">
                 <div>
@@ -356,10 +346,6 @@ export function Dashboard() {
                   week
                 </p>
               </div>
-              <p className="dash__locked-note">
-                Plan inputs are locked. New Garmin runs sync when you open this page. Weeks roll on
-                Monday from last week’s performance.
-              </p>
             </div>
 
             <button

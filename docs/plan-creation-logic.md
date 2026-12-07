@@ -42,7 +42,7 @@ Fitness UI/API entry: `FitnessCheck` in `client/src/pages/FitnessCheck.tsx`,
 | `raceDistanceKm` | Event distance |
 | `raceGoalTimeSec` | Target finish → goal pace |
 | `targetDate` | Race day → days to race + phase |
-| `trainingDaysPerWeek` | 2–7 → week skeleton |
+| `trainingDaysPerWeek` | 2–7 → week skeleton and pace-improvement allowance |
 
 Constraints: one active plan at a time (409 if already active).
 
@@ -81,7 +81,7 @@ unlocked Median rows in `fitness_profiles`.
 
 | Metric | How |
 |--------|-----|
-| `currentPaceSecPerKm` | Median pace from the unlocked profile closest to the race distance |
+| `currentPaceSecPerKm` | Average of Best and Median pace from the unlocked profile closest to the race distance |
 | `longestRunKm` | Max distance in the last 3 qualifying runs |
 | `typicalSessionKm` | Median of non-longest (floor ~4 km) |
 | `volumeBaselineKm` | ≈ longest + typical × (days − 1), adjusted by readiness |
@@ -106,16 +106,19 @@ unlocked profile distance. If the goal looks unachievable, **create stops** with
 and a clear message (no plan is stored). If the requested race distance is shorter
 than the furthest unlocked profile, the created plan's fitness note points that out.
 
-The shared plan flow calculates both the selected profile pace and the median pace
-from up to three available qualifying runs. Both values, plus race/profile distances
-and the calibration activity IDs, are passed to the selected algorithm. The current
-policy uses the profile pace; another policy can use the same prepared inputs.
+The shared plan flow averages the Best and Median pace from the closest unlocked
+profile. It also calculates the median pace from up to three available qualifying
+runs. Both profile paces, the recent-run pace, race/profile distances, and calibration
+activity IDs are passed to the selected algorithm. The current policy uses the
+Best/Median average; another policy can use the same prepared inputs.
 
 ### Current pace rule
 
 - Goal pace = `raceGoalTimeSec / raceDistanceKm`.
 - Gap fraction = `(currentPace − goalPace) / currentPace` (0 if already at/faster than goal).
-- Allowed gain ≈ **1% of current pace per week available** + **5% slack**.
+- Three training days/week is the baseline: **1.5% pace improvement per available week**.
+  Scale by `min(trainingDaysPerWeek, 4) / 3`, then add **5% slack** (2 days/week:
+  1%; 4+ days/week: 2%). More than four days does not increase the estimate further.
 - If gap &gt; allowed → error (suggest softer goal time or later race).
 
 ### Distance rule

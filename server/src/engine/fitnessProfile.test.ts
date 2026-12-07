@@ -5,6 +5,7 @@ import { buildFitnessProfile, PaceExtrapolationAlgorithm } from './fitnessProfil
 import {
   assertGoalFeasible,
   nearestMedianFitnessProfile,
+  selectGoalFitnessBaseline,
   type GoalFeasibilityInput,
 } from './goalFeasibility.js';
 import type { FitnessDistanceSummaryRow } from './distanceSummary.js';
@@ -95,10 +96,12 @@ test('plan validation selects the nearest unlocked median profile, not a best re
   const profiles: FitnessDistanceSummaryRow[] = [
     { label: '5K', distanceKm: 5, statistic: 'Best', timeSec: 1500, paceSecPerKm: 300, avgHr: null },
     { label: '10K', distanceKm: 10, statistic: 'Median', timeSec: 3300, paceSecPerKm: 330, avgHr: null },
+    { label: '10K', distanceKm: 10, statistic: 'Best', timeSec: 3000, paceSecPerKm: 300, avgHr: null },
     { label: '15K', distanceKm: 15, statistic: 'Median', timeSec: 5400, paceSecPerKm: 360, avgHr: null },
   ];
 
   assert.equal(nearestMedianFitnessProfile(profiles, 9)?.label, '10K');
+  assert.equal(selectGoalFitnessBaseline(profiles, 9)?.currentPaceSecPerKm, 315);
 });
 
 test('current goal feasibility policy returns its calculations as generic metrics', () => {
@@ -106,9 +109,12 @@ test('current goal feasibility policy returns its calculations as generic metric
     raceDistanceKm: 10,
     raceGoalTimeSec: 3420,
     daysToRace: 70,
+    trainingDaysPerWeek: 3,
     currentPaceSecPerKm: 360,
     currentPaceDistanceKm: 10,
     currentProfileTimeSec: 3600,
+    currentProfileMedianPaceSecPerKm: 360,
+    currentProfileBestPaceSecPerKm: 360,
     recentRunsMedianPaceSecPerKm: 345,
     calibrationRunIds: ['run-1', 'run-2', 'run-3'],
     furthestUnlockedDistanceKm: 10,
@@ -120,6 +126,32 @@ test('current goal feasibility policy returns its calculations as generic metric
   assert.equal(result.metrics.paceGapFraction, 0.05);
   assert.equal(result.metrics.weeksAvailable, 10);
   assert.ok(
-    Math.abs(Number(result.metrics.maxPaceGainFraction) - 0.15) < Number.EPSILON,
+    Math.abs(Number(result.metrics.maxPaceGainFraction) - 0.2) < Number.EPSILON,
   );
+});
+
+test('more weekly training days increase pace allowance conservatively, capped at four days', () => {
+  const base: GoalFeasibilityInput = {
+    raceDistanceKm: 10,
+    raceGoalTimeSec: 3420,
+    daysToRace: 70,
+    trainingDaysPerWeek: 2,
+    currentPaceSecPerKm: 360,
+    currentPaceDistanceKm: 10,
+    currentProfileTimeSec: 3600,
+    currentProfileMedianPaceSecPerKm: 360,
+    currentProfileBestPaceSecPerKm: 360,
+    recentRunsMedianPaceSecPerKm: 345,
+    calibrationRunIds: ['run-1', 'run-2', 'run-3'],
+    furthestUnlockedDistanceKm: 10,
+  };
+
+  const twoDayResult = assertGoalFeasible(base);
+  const fourDayResult = assertGoalFeasible({ ...base, trainingDaysPerWeek: 4 });
+  const sevenDayResult = assertGoalFeasible({ ...base, trainingDaysPerWeek: 7 });
+
+  assert.ok(Number(fourDayResult.metrics.maxPaceGainFraction) > Number(twoDayResult.metrics.maxPaceGainFraction));
+  assert.equal(fourDayResult.metrics.maxPaceGainFraction, sevenDayResult.metrics.maxPaceGainFraction);
+  assert.ok(Math.abs(Number(twoDayResult.metrics.maxPaceGainFraction) - 0.15) < Number.EPSILON);
+  assert.ok(Math.abs(Number(fourDayResult.metrics.maxPaceGainFraction) - 0.25) < Number.EPSILON);
 });

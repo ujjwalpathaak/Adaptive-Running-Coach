@@ -109,10 +109,6 @@ export function GarminRuns() {
       <section className="runs" aria-labelledby="runs-heading">
         <p className="dash__eyebrow">Your Garmin Connect Personal API</p>
         <h1 id="runs-heading">Your imported runs</h1>
-        <p className="dash__section-support">
-          Click a run to open its full Garmin detail page. List responses are cached
-          (Redis when available, otherwise in-memory).
-        </p>
         {loading && <p className="dash__loading">Loading Garmin activities…</p>}
 
         {!loading && !configured && (

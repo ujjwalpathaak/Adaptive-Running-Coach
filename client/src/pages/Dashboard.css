@@ -85,19 +85,7 @@
   align-items: start;
 }
 
-.dash__locked-note {
-  margin: 0.85rem 0 0;
-  font-size: 0.9rem;
-  color: var(--color-sage);
-}
 
-.dash__fitness {
-  margin: 0 0 1rem;
-  font-size: 0.9rem;
-  color: var(--color-mist);
-  max-width: 42rem;
-  line-height: 1.45;
-}
 
 .plan-row__extra {
   margin: 0.4rem 0 0;
