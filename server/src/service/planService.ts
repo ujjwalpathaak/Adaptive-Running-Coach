@@ -4,6 +4,8 @@ import {
   MIN_LEAD_DAYS_TO_RACE,
   MIN_RACE_DISTANCE_KM,
   MIN_TRAINING_DAYS_PER_WEEK,
+  estimateCurrentPaceSecPerKm,
+  lastCalibrationRuns,
   newestRun,
   runsInWindow,
 } from '../engine/fitness.js';
@@ -30,9 +32,9 @@ import type { GarminRunRow } from '../models/garmin.js';
 import { getAthleteByGoogleSubject } from '../models/athlete.js';
 import {
   createTrainingPlanWithSessions,
-  deleteTrainingPlan,
   getTrainingPlanByAthleteId,
   listPlanSessions,
+  softDeleteTrainingPlan,
 } from '../models/plan.js';
 import {
   getEvaluateInputFromRun,
@@ -441,10 +443,6 @@ export async function createPlan(
 
   const { athleteId, runs, medianProfiles } = await loadStoredPlanFitnessData(googleSubject);
   const gate = defaultEngineAlgorithms.fitnessProfile.assertReady(runs);
-  if (!gate.ok) {
-    throw Object.assign(new Error(gate.message), { status: 400 });
-  }
-
   const medianProfile = nearestMedianFitnessProfile(medianProfiles, input.raceDistanceKm);
   if (!medianProfile) {
     throw Object.assign(
@@ -457,6 +455,26 @@ export async function createPlan(
 
   const daysRemaining = daysUntilRace;
   const furthestUnlockedDistanceKm = Math.max(...medianProfiles.map((profile) => profile.distanceKm));
+  const goalFeasibilityInput: GoalFeasibilityInput = {
+    raceDistanceKm: input.raceDistanceKm,
+    raceGoalTimeSec: input.raceGoalTimeSec,
+    daysToRace: daysRemaining,
+    currentPaceSecPerKm,
+    currentPaceDistanceKm: medianProfile.distanceKm,
+    currentProfileTimeSec: medianProfile.timeSec,
+    recentRunsMedianPaceSecPerKm: estimateCurrentPaceSecPerKm(runs),
+    calibrationRunIds: lastCalibrationRuns(runs).map((run) => String(run.id)),
+    furthestUnlockedDistanceKm,
+  };
+  const goalFeasibilityAlgorithm = defaultEngineAlgorithms.goalFeasibility;
+  const goalCheck = goalFeasibilityAlgorithm.evaluate(goalFeasibilityInput);
+  if (!goalCheck.ok) {
+    throw Object.assign(new Error(goalCheck.message), { status: 400 });
+  }
+  if (!gate.ok) {
+    throw Object.assign(new Error(gate.message), { status: 400 });
+  }
+
   const seedBands = buildPaceBands(
     input.raceDistanceKm,
     input.raceGoalTimeSec,
@@ -468,22 +486,6 @@ export async function createPlan(
     input.raceDistanceKm,
     trainingDays,
   );
-  const goalFeasibilityInput: GoalFeasibilityInput = {
-    raceDistanceKm: input.raceDistanceKm,
-    raceGoalTimeSec: input.raceGoalTimeSec,
-    daysToRace: daysRemaining,
-    currentPaceSecPerKm,
-    currentPaceDistanceKm: medianProfile.distanceKm,
-    currentProfileTimeSec: medianProfile.timeSec,
-    recentRunsMedianPaceSecPerKm: fitnessAssess.avgPaceSecPerKm,
-    calibrationRunIds: gate.qualifyingRuns.map((run) => String(run.id)),
-    furthestUnlockedDistanceKm,
-  };
-  const goalFeasibilityAlgorithm = defaultEngineAlgorithms.goalFeasibility;
-  const goalCheck = goalFeasibilityAlgorithm.evaluate(goalFeasibilityInput);
-  if (!goalCheck.ok) {
-    throw Object.assign(new Error(goalCheck.message), { status: 400 });
-  }
   const goalValidation = {
     algorithmId: goalFeasibilityAlgorithm.id,
     evaluatedAt: new Date().toISOString(),
@@ -649,7 +651,7 @@ export async function endPlan(googleSubject: string): Promise<TrainingPlan> {
     throw Object.assign(new Error('No active plan to end'), { status: 404 });
   }
   const ended = state.activePlan;
-  const deleted = await deleteTrainingPlan(ended.id);
+  const deleted = await softDeleteTrainingPlan(ended.id);
   if (!deleted) {
     throw Object.assign(new Error('The saved plan could not be found in the database.'), {
       status: 500,

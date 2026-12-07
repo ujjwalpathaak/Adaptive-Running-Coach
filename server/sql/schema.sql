@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS garmin_connections (
 
 CREATE TABLE IF NOT EXISTS training_plans (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  athlete_id UUID NOT NULL UNIQUE REFERENCES athletes(id) ON DELETE CASCADE,
+  athlete_id UUID NOT NULL REFERENCES athletes(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   race_distance_km NUMERIC(8, 2) NOT NULL CHECK (race_distance_km > 0),
   race_goal_time_sec INTEGER NOT NULL CHECK (race_goal_time_sec > 0),
@@ -67,9 +67,14 @@ CREATE TABLE IF NOT EXISTS training_plans (
   weeks_since_start INTEGER NOT NULL DEFAULT 0,
   last_pace_blend NUMERIC(5, 4) NOT NULL DEFAULT 0,
   progression_focus TEXT NOT NULL CHECK (progression_focus IN ('volume', 'pace', 'deload')),
+  deleted_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS training_plans_one_active_per_athlete_idx
+  ON training_plans (athlete_id)
+  WHERE deleted_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS plan_sessions (
   id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,

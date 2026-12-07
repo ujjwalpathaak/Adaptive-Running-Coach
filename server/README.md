@@ -47,6 +47,12 @@ Each athlete gets two rows for each standard distance (Median and Best). A dista
 is unlocked when a matching run exists. Its summaries are recalculated from
 `run_activities` when a new matching activity is imported.
 
+To retain ended training plans as soft-deleted history, apply:
+
+```bash
+psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/migrations/20261208_soft_delete_training_plans.sql
+```
+
 The models expose database CRUD helpers. `/api/health` and `POST /api/auth/session` are
 public; other API routes require an authenticated session. Reapplying the schema creates
 new tables such as Garmin fitness sync state and per-distance cursors without seeding rows.

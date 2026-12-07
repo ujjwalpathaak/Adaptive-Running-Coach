@@ -306,7 +306,7 @@ export async function createTrainingPlanWithSessions(
 
 export async function getTrainingPlanById(id: string): Promise<TrainingPlanRecord | null> {
   const result = await getDatabasePool().query<TrainingPlanRow>(
-    `SELECT ${PLAN_COLUMNS} FROM training_plans WHERE id = $1`,
+    `SELECT ${PLAN_COLUMNS} FROM training_plans WHERE id = $1 AND deleted_at IS NULL`,
     [id],
   );
   return result.rows[0] ? mapTrainingPlan(result.rows[0]) : null;
@@ -316,7 +316,7 @@ export async function getTrainingPlanByAthleteId(
   athleteId: string,
 ): Promise<TrainingPlanRecord | null> {
   const result = await getDatabasePool().query<TrainingPlanRow>(
-    `SELECT ${PLAN_COLUMNS} FROM training_plans WHERE athlete_id = $1`,
+    `SELECT ${PLAN_COLUMNS} FROM training_plans WHERE athlete_id = $1 AND deleted_at IS NULL`,
     [athleteId],
   );
   return result.rows[0] ? mapTrainingPlan(result.rows[0]) : null;
@@ -353,16 +353,18 @@ export async function updateTrainingPlan(
        last_pace_blend = $24,
        progression_focus = $25,
        updated_at = NOW()
-     WHERE id = $1
+     WHERE id = $1 AND deleted_at IS NULL
      RETURNING ${PLAN_COLUMNS}`,
     [id, ...planValues(input)],
   );
   return result.rows[0] ? mapTrainingPlan(result.rows[0]) : null;
 }
 
-export async function deleteTrainingPlan(id: string): Promise<boolean> {
+export async function softDeleteTrainingPlan(id: string): Promise<boolean> {
   const result = await getDatabasePool().query(
-    'DELETE FROM training_plans WHERE id = $1',
+    `UPDATE training_plans
+     SET deleted_at = NOW(), updated_at = NOW()
+     WHERE id = $1 AND deleted_at IS NULL`,
     [id],
   );
   return (result.rowCount ?? 0) > 0;

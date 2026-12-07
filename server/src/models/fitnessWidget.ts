@@ -109,7 +109,7 @@ async function refreshFitnessProfileBuckets(
        FROM run_activities
        WHERE athlete_id = $1
          AND source = 'garmin'
-         AND activity_type = 'running'
+         AND (activity_type ILIKE '%run%' OR activity_type ILIKE '%trail%')
          AND external_activity_id IS NOT NULL
          AND ABS(distance_km - $2) <= $3
        ORDER BY start_time DESC`,

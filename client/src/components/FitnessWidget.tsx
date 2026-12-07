@@ -96,7 +96,7 @@ export function FitnessWidget({ onUpdated }: Props) {
             <>
               {!data.ready && (
                 <p className="fitness-widget__message">
-                  We need three Garmin runs of at least 30 minutes before opening plan setup.
+                  Plan creation requires three Garmin runs of at least 30 minutes.
                   {' '}{data.qualifyingRunCount}/{data.requiredRunCount} qualifying runs found.
                 </p>
               )}

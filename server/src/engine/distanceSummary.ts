@@ -19,6 +19,11 @@ export interface FitnessDistanceSummaryRow {
   avgHr: number | null;
 }
 
+export function isRunActivityType(activityType: string): boolean {
+  const key = activityType.toLowerCase();
+  return key.includes('run') || key.includes('trail');
+}
+
 function median(values: number[]): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -53,6 +58,7 @@ export function summarizeFitnessDistances(
   for (const bucket of FITNESS_DISTANCE_BUCKETS) {
     const matches = runs.filter(
       (run) =>
+        isRunActivityType(run.activityType) &&
         run.distanceKm > 0 &&
         run.durationSec > 0 &&
         Math.abs(run.distanceKm - bucket.distanceKm) <= toleranceKm,

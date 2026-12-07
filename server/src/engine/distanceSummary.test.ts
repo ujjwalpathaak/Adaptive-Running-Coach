@@ -8,6 +8,7 @@ function run(
   distanceKm: number,
   durationSec: number,
   avgHr: number | null,
+  activityType = 'running',
 ): GarminRunRow {
   return {
     id,
@@ -17,7 +18,7 @@ function run(
     durationSec,
     avgPaceSecPerKm: null,
     avgHr,
-    activityType: 'running',
+    activityType,
   };
 }
 
@@ -47,4 +48,14 @@ test('creates both rows for a half-marathon bucket and tolerates missing heart r
   assert.deepEqual(rows.map((row) => row.statistic), ['Median', 'Best']);
   assert.equal(rows[0].label, '21K');
   assert.equal(rows[0].avgHr, null);
+});
+
+test('includes treadmill runs in distance profiles and excludes non-running activities', () => {
+  const rows = summarizeFitnessDistances([
+    run('treadmill-best', 5, 2008, null, 'treadmill_running'),
+    run('road-run', 5, 2307, null),
+    run('cycle', 5, 1500, null, 'cycling'),
+  ]);
+
+  assert.equal(rows.find((row) => row.statistic === 'Best')?.timeSec, 2008);
 });

@@ -164,13 +164,14 @@ export function Dashboard() {
         <MainNavigation active="dashboard" />
       </header>
 
-      <FitnessWidget />
-
       {error && (
         <p className="dash__error" role="alert">
           {error}
         </p>
       )}
+
+      <FitnessWidget />
+
       {loading && <p className="dash__loading">Syncing coaching data…</p>}
 
       {!loading && !plan && (
