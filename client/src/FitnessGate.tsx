@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { PropsWithChildren } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from './api'
+import { FitnessWidget } from './components/FitnessWidget'
 import { MainNavigation } from './components/MainNavigation'
 import type { FitnessCheckResponse } from './types'
 
@@ -10,14 +11,14 @@ export function FitnessGate({ children }: PropsWithChildren) {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
 
-  async function refreshCheck() {
+  const refreshCheck = useCallback(async () => {
     try {
       setError(null)
       setCheck(await api.getFitnessProfile(true))
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not check fitness readiness.')
     }
-  }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -55,7 +56,7 @@ export function FitnessGate({ children }: PropsWithChildren) {
             <p className="dash__brand">Adaptive Running Coach</p>
             <p className="dash__greeting">Plan setup</p>
           </div>
-          <MainNavigation active="dashboard" onFitnessUpdated={() => void refreshCheck()} />
+          <MainNavigation active="dashboard" />
         </header>
         <main className="dash__setup">
           <p className="dash__error" role="alert">{error}</p>
@@ -76,8 +77,9 @@ export function FitnessGate({ children }: PropsWithChildren) {
             <p className="dash__brand">Adaptive Running Coach</p>
             <p className="dash__greeting">Plan setup</p>
           </div>
-          <MainNavigation active="dashboard" onFitnessUpdated={() => void refreshCheck()} />
+          <MainNavigation active="dashboard" />
         </header>
+        <FitnessWidget onUpdated={() => void refreshCheck()} />
         <main className="dash__setup">
           <p className="dash__eyebrow">Fitness profile</p>
           <h1>Plan setup is locked</h1>
@@ -87,7 +89,7 @@ export function FitnessGate({ children }: PropsWithChildren) {
               ` ${check.qualifyingRunCount}/${check.requiredRunCount} qualifying runs found.`}
           </p>
           <p className="dash__section-support">
-            {check?.blocker ?? 'Open Fitness profile in the navigation to sync your activity history.'}
+            {check?.blocker ?? 'Use the distance table above to sync your activity history.'}
           </p>
           <Link className="btn btn--primary" to="/runs">
             {check?.garminConnected ? 'View Garmin runs' : 'Connect Garmin'}

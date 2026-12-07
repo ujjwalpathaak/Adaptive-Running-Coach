@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../api'
+import { FitnessWidget } from '../components/FitnessWidget'
 import { MainNavigation } from '../components/MainNavigation'
 import type { Athlete, TrainingPlan } from '../types'
 import {
@@ -153,6 +154,8 @@ export function Dashboard() {
         </div>
         <MainNavigation active="dashboard" />
       </header>
+
+      <FitnessWidget />
 
       {error && (
         <p className="dash__error" role="alert">

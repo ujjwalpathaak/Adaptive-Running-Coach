@@ -1,42 +1,15 @@
 .fitness-widget {
-  position: relative;
-}
-
-.fitness-widget__trigger {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-sage);
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.fitness-widget__trigger:hover,
-.fitness-widget__trigger[aria-expanded='true'] {
-  color: var(--color-fog);
-}
-
-.fitness-widget__panel {
-  position: absolute;
-  z-index: 20;
-  top: calc(100% + 0.75rem);
-  right: 0;
-  width: min(44rem, calc(100vw - 2rem));
-  max-height: min(70vh, 36rem);
-  overflow: auto;
-  padding: 1rem;
+  margin: 0 0 2rem;
+  padding: 1.15rem 1.25rem;
   border: 1px solid rgba(232, 240, 235, 0.18);
   border-radius: 8px;
-  background: #102a21;
-  box-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.38);
+  background: rgba(232, 240, 235, 0.035);
 }
 
 .fitness-widget__heading {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 1rem;
   margin-bottom: 0.75rem;
 }
@@ -45,36 +18,25 @@
   margin: 0;
   color: var(--color-fog);
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.35rem;
 }
 
-.fitness-widget__heading > div {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-}
-
-.fitness-widget__refresh,
-.fitness-widget__close {
-  border: 0;
+.fitness-widget__refresh {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid rgba(232, 240, 235, 0.3);
+  border-radius: 4px;
   background: transparent;
   color: var(--color-sage);
   font: inherit;
   cursor: pointer;
 }
 
-.fitness-widget__refresh:hover:not(:disabled),
-.fitness-widget__close:hover {
+.fitness-widget__refresh:hover:not(:disabled) {
   color: var(--color-fog);
 }
 
 .fitness-widget__refresh:disabled {
   cursor: wait;
-}
-
-.fitness-widget__close {
-  font-size: 1.35rem;
-  line-height: 1;
 }
 
 .fitness-widget__message,
@@ -94,6 +56,54 @@
 
 .fitness-widget__table-wrap {
   overflow-x: auto;
+}
+
+.fitness-widget__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.fitness-widget__skeleton {
+  display: block;
+  height: 0.8rem;
+  border-radius: 4px;
+  background: linear-gradient(
+    90deg,
+    rgba(232, 240, 235, 0.08) 25%,
+    rgba(232, 240, 235, 0.18) 50%,
+    rgba(232, 240, 235, 0.08) 75%
+  );
+  background-size: 200% 100%;
+  animation: fitness-widget-shimmer 1.4s ease-in-out infinite;
+}
+
+.fitness-widget__skeleton--short {
+  width: 3rem;
+}
+
+.fitness-widget__skeleton--medium {
+  width: 4.5rem;
+}
+
+.fitness-widget__skeleton--long {
+  width: 5.5rem;
+}
+
+@keyframes fitness-widget-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fitness-widget__skeleton {
+    animation: none;
+  }
 }
 
 .fitness-widget table {
@@ -119,6 +129,7 @@
 .fitness-widget tbody th {
   color: var(--color-fog);
   font-weight: 700;
+  vertical-align: middle;
 }
 
 .fitness-widget td {
@@ -126,13 +137,3 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 700px) {
-  .fitness-widget__panel {
-    position: fixed;
-    top: 1rem;
-    right: 1rem;
-    left: 1rem;
-    width: auto;
-    max-height: calc(100vh - 2rem);
-  }
-}

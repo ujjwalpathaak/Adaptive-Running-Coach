@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api'
 import type { FitnessWidgetResponse } from '../types'
@@ -10,119 +10,132 @@ interface Props {
 }
 
 export function FitnessWidget({ onUpdated }: Props) {
-  const [open, setOpen] = useState(false)
   const [data, setData] = useState<FitnessWidgetResponse | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  async function load(refresh = false) {
-    try {
-      setLoading(true)
-      setError(null)
-      const result = await api.getFitnessWidget(refresh)
-      setData(result)
-      onUpdated?.()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load your fitness profile.')
-    } finally {
-      setLoading(false)
+  useEffect(() => {
+    let cancelled = false
+    void api
+      .getFitnessWidget()
+      .then((result) => {
+        if (cancelled) return
+        setData(result)
+        onUpdated?.()
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Could not load your fitness profile.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
-  }
+  }, [onUpdated])
 
-  function toggle() {
-    const shouldOpen = !open
-    setOpen(shouldOpen)
-    if (shouldOpen) void load()
-  }
+  const groupedRows = data?.rows.reduce<
+    Array<{ label: string; rows: FitnessWidgetResponse['rows'] }>
+  >((groups, row) => {
+    const current = groups[groups.length - 1]
+    if (current?.label === row.label) current.rows.push(row)
+    else groups.push({ label: row.label, rows: [row] })
+    return groups
+  }, [])
 
   return (
-    <div className="fitness-widget">
-      <button
-        className="fitness-widget__trigger"
-        type="button"
-        aria-expanded={open}
-        aria-controls="fitness-widget-panel"
-        onClick={toggle}
-      >
-        Fitness profile
-      </button>
-      {open && (
-        <section
-          className="fitness-widget__panel"
-          id="fitness-widget-panel"
-          aria-label="Fitness profile"
-        >
-          <div className="fitness-widget__heading">
-            <h2>Fitness profile</h2>
-            <div>
-              <button
-                className="fitness-widget__refresh"
-                type="button"
-                onClick={() => void load(true)}
-                disabled={loading}
-              >
-                {loading ? 'Updating…' : 'Refresh'}
-              </button>
-              <button
-                className="fitness-widget__close"
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Close fitness profile"
-              >
-                ×
-              </button>
-            </div>
-          </div>
-          {loading && <p className="fitness-widget__message" role="status">Syncing Garmin activities…</p>}
-          {error && <p className="fitness-widget__error" role="alert">{error}</p>}
-          {!loading && data && (
+    <section className="fitness-widget" aria-labelledby="fitness-widget-heading">
+      <div className="fitness-widget__heading">
+        <div>
+          <h2 id="fitness-widget-heading">Distance performance</h2>
+        </div>
+      </div>
+      {loading && (
+        <div className="fitness-widget__table-wrap" role="status">
+          <span className="fitness-widget__sr-only">Loading distance performance…</span>
+          <table aria-hidden="true">
+            <thead>
+              <tr>
+                <th scope="col">Distance</th>
+                <th scope="col">Result</th>
+                <th scope="col">Time</th>
+                <th scope="col">Pace</th>
+                <th scope="col">Avg HR</th>
+              </tr>
+            </thead>
+            <tbody>
+              {['5K', '10K', '15K'].flatMap((distance) =>
+                [0, 1].map((rowIndex) => (
+                  <tr key={`${distance}-${rowIndex}`}>
+                    {rowIndex === 0 && (
+                      <th scope="rowgroup" rowSpan={2}>
+                        <span className="fitness-widget__skeleton fitness-widget__skeleton--short" />
+                      </th>
+                    )}
+                    <td><span className="fitness-widget__skeleton fitness-widget__skeleton--short" /></td>
+                    <td><span className="fitness-widget__skeleton fitness-widget__skeleton--long" /></td>
+                    <td><span className="fitness-widget__skeleton fitness-widget__skeleton--medium" /></td>
+                    <td><span className="fitness-widget__skeleton fitness-widget__skeleton--medium" /></td>
+                  </tr>
+                )),
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {error && <p className="fitness-widget__error" role="alert">{error}</p>}
+      {!loading && data && (
+        <>
+          {!data.garminConnected ? (
+            <p className="fitness-widget__message">
+              {data.blocker} <Link to="/runs">Connect Garmin</Link>
+            </p>
+          ) : (
             <>
-              {!data.garminConnected ? (
+              {!data.ready && (
                 <p className="fitness-widget__message">
-                  {data.blocker} <Link to="/runs">Connect Garmin</Link>
+                  We need three Garmin runs of at least 30 minutes before opening plan setup.
+                  {' '}{data.qualifyingRunCount}/{data.requiredRunCount} qualifying runs found.
                 </p>
+              )}
+              {!groupedRows?.length ? (
+                <p className="fitness-widget__message">No standard-distance runs are available yet.</p>
               ) : (
-                <>
-                  {!data.ready && (
-                    <p className="fitness-widget__message">
-                      We need three Garmin runs of at least 30 minutes before opening plan setup.
-                      {' '}{data.qualifyingRunCount}/{data.requiredRunCount} qualifying runs found.
-                    </p>
-                  )}
-                  {data.rows.length === 0 ? (
-                    <p className="fitness-widget__message">No standard-distance runs are available yet.</p>
-                  ) : (
-                    <div className="fitness-widget__table-wrap">
-                      <table>
-                        <thead>
-                          <tr>
-                            <th scope="col">Distance</th>
-                            <th scope="col">Result</th>
-                            <th scope="col">Time</th>
-                            <th scope="col">Pace</th>
-                            <th scope="col">Avg HR</th>
+                <div className="fitness-widget__table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th scope="col">Distance</th>
+                        <th scope="col">Result</th>
+                        <th scope="col">Time</th>
+                        <th scope="col">Pace</th>
+                        <th scope="col">Avg HR</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {groupedRows.map((group) =>
+                        group.rows.map((row, index) => (
+                          <tr key={`${row.label}-${row.statistic}`}>
+                            {index === 0 && (
+                              <th scope="rowgroup" rowSpan={group.rows.length}>{group.label}</th>
+                            )}
+                            <td>{row.statistic}</td>
+                            <td>{formatDuration(row.timeSec)}</td>
+                            <td>{row.paceSecPerKm == null ? '—' : formatPace(row.paceSecPerKm)}</td>
+                            <td>{row.avgHr == null ? '—' : `${row.avgHr} bpm`}</td>
                           </tr>
-                        </thead>
-                        <tbody>
-                          {data.rows.map((row) => (
-                            <tr key={`${row.label}-${row.statistic}`}>
-                              <th scope="row">{row.label}</th>
-                              <td>{row.statistic}</td>
-                              <td>{formatDuration(row.timeSec)}</td>
-                              <td>{row.paceSecPerKm == null ? '—' : formatPace(row.paceSecPerKm)}</td>
-                              <td>{row.avgHr == null ? '—' : `${row.avgHr} bpm`}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </>
+                        )),
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </>
           )}
-        </section>
+        </>
       )}
-    </div>
+    </section>
   )
 }
