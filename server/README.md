@@ -117,13 +117,18 @@ Endpoints:
 - `GET /api/garmin/status`
 - `PUT /api/garmin/connection` — verify and save the signed-in athlete's key
 - `DELETE /api/garmin/connection` — remove the signed-in athlete's key and cached data
-- `GET /api/garmin/runs` — supports `?refresh=1` to bypass cache
+- `GET /api/garmin/runs` — returns stored runs and checks Garmin for activities since the latest stored run
 - `GET /api/garmin/runs/:id` — supports `?refresh=1`
 - `POST /api/garmin/cache/clear` — only clears the signed-in athlete's cache
 
 ## Cache (Redis primary, memory fallback)
 
-Garmin list/detail responses are cached to avoid hammering the Personal API.
+Garmin run summaries are stored in `run_activities`. The runs page reads the full
+stored list from Redis when available (24-hour TTL), checks Garmin from one day
+before the latest stored activity to cover date-only API filtering, saves new
+activities, and returns the combined list. A first sync looks back 90 days. New
+activities invalidate the stored-list cache. Garmin detail responses are cached
+separately to reduce Personal API requests.
 
 | Store | Role |
 | --- | --- |
@@ -133,7 +138,8 @@ Garmin list/detail responses are cached to avoid hammering the Personal API.
 On this machine Redis may not be installed yet — the API still runs using memory. On a laptop with Redis at `redis://127.0.0.1:6379`, it will prefer Redis (and retry reconnect every 30s if Redis starts later).
 
 The fitness distance widget response is cached for 24 hours. Importing a new run,
-connecting Garmin, or disconnecting Garmin invalidates that athlete's cached response.
+connecting Garmin, or disconnecting Garmin invalidates that athlete's cached response
+and Garmin caches.
 
 ```bash
 # optional local Redis

@@ -84,30 +84,25 @@ export function GarminRunDetailPage() {
   const { id } = useParams<{ id: string }>()
   const [detail, setDetail] = useState<GarminRunDetailType | null>(null)
   const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [cacheInfo, setCacheInfo] = useState<string | null>(null)
 
-  async function load(refresh = false) {
+  async function load() {
     if (!id) return
     try {
-      if (refresh) setRefreshing(true)
-      else setLoading(true)
+      setLoading(true)
       setError(null)
-      const data = await api.getGarminRunDetail(id, { refresh })
+      const data = await api.getGarminRunDetail(id)
       setDetail(data.run)
-      setCacheInfo(`Cache ${data.cache} · store ${data.store}`)
     } catch (err) {
       setDetail(null)
       setError(err instanceof Error ? err.message : 'Failed to load run detail')
     } finally {
       setLoading(false)
-      setRefreshing(false)
     }
   }
 
   useEffect(() => {
-    void load(false)
+    void load()
   }, [id])
 
   return (
@@ -142,17 +137,6 @@ export function GarminRunDetailPage() {
                 .filter(Boolean)
                 .join(' · ')}
             </p>
-            <div className="runs__actions">
-              <button
-                type="button"
-                className="btn btn--primary"
-                disabled={refreshing}
-                onClick={() => void load(true)}
-              >
-                {refreshing ? 'Refreshing…' : 'Refresh from Garmin'}
-              </button>
-              {cacheInfo && <span className="runs__cache">{cacheInfo}</span>}
-            </div>
 
             <div className="detail-page__body">
               <section className="detail__section detail__section--first">
@@ -272,18 +256,6 @@ export function GarminRunDetailPage() {
                 <Sparkline values={detail.series.cadence} label="Cadence" />
               </section>
 
-              <StatGrid title="Metadata" data={detail.metadata} />
-
-              <section className="detail__section">
-                <h3>Endpoint availability</h3>
-                <ul className="detail__list detail__list--compact">
-                  {Object.entries(detail.availableEndpoints).map(([name, status]) => (
-                    <li key={name}>
-                      <strong>{name}</strong> · {status}
-                    </li>
-                  ))}
-                </ul>
-              </section>
             </div>
           </>
         )}

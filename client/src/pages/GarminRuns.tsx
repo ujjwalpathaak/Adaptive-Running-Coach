@@ -14,41 +14,21 @@ export function GarminRuns() {
   const [configured, setConfigured] = useState(false)
   const [setupUrl, setSetupUrl] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
-  const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [cacheInfo, setCacheInfo] = useState<string | null>(null)
   const [apiKey, setApiKey] = useState('')
   const [savingKey, setSavingKey] = useState(false)
 
-  async function loadRuns(refresh = false) {
+  async function loadRuns() {
     try {
-      if (refresh) setRefreshing(true)
-      const status = await api.getGarminStatus()
-      setConfigured(status.configured)
-      setSetupUrl(status.docs)
-      if (!status.configured) {
-        setRuns([])
-        setCacheInfo(null)
-        return
-      }
-
-      const data = await api.getGarminRuns({ refresh })
+      const data = await api.getGarminRuns()
       setConfigured(data.configured)
       setSetupUrl(data.setupUrl ?? null)
       setRuns(data.runs ?? [])
-      if (data.cache && data.store) {
-        setCacheInfo(`Cache ${data.cache} · store ${data.store}`)
-      } else {
-        setCacheInfo(null)
-      }
-      if (!data.configured) {
-        setError(data.error ?? 'Garmin Personal API key is not configured')
-      }
+      setError(data.syncError ?? null)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load Garmin runs')
     } finally {
       setLoading(false)
-      setRefreshing(false)
     }
   }
 
@@ -79,21 +59,15 @@ export function GarminRuns() {
     try {
       setError(null)
       await api.disconnectGarmin()
-      setRuns([])
-      setConfigured(false)
-      setCacheInfo(null)
+      setLoading(true)
+      await loadRuns()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not disconnect Garmin')
     }
   }
 
-  function handleRefresh() {
-    setError(null)
-    void loadRuns(true)
-  }
-
   useEffect(() => {
-    void loadRuns(false)
+    void loadRuns()
   }, [])
 
   return (
@@ -149,26 +123,17 @@ export function GarminRuns() {
 
         {!loading && configured && (
           <div className="runs__actions">
-            <button
-              type="button"
-              className="btn btn--primary"
-              disabled={refreshing}
-              onClick={handleRefresh}
-            >
-              {refreshing ? 'Refreshing…' : 'Refresh from Garmin'}
-            </button>
             <button type="button" className="auth-signout" onClick={() => void handleDisconnectGarmin()}>
               Disconnect Garmin
             </button>
-            {cacheInfo && <span className="runs__cache">{cacheInfo}</span>}
           </div>
         )}
 
         {!loading && configured && !error && runs.length === 0 && (
-          <p className="dash__section-support">No running activities found in the last 90 days.</p>
+          <p className="dash__section-support">No running activities found.</p>
         )}
 
-        {!loading && configured && runs.length > 0 && (
+        {!loading && runs.length > 0 && (
           <div className="runs__table-wrap">
             <table className="runs__table">
               <thead>

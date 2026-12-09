@@ -4,7 +4,10 @@ import { decryptSecret, encryptSecret } from '../helpers/secretEncryption.js';
 import { httpError } from '../helpers/httpErrors.js';
 import { lateFadeFromLaps } from '../engine/fade.js';
 import type { EvaluateRunInput } from '../models/plan.js';
-import { persistGarminActivities } from '../models/fitnessWidget.js';
+import {
+  listStoredGarminActivities,
+  persistGarminActivities,
+} from '../models/fitnessWidget.js';
 import { getAthleteByGoogleSubject } from '../models/athlete.js';
 import {
   deleteGarminConnection,
@@ -14,10 +17,17 @@ import {
 } from '../models/garminConnection.js';
 import {
   clearGarminCache as clearCachedGarminData,
+  getCachedStoredGarminRuns,
   getCachedGarminRunDetail,
   getCachedGarminRuns,
+  invalidateStoredGarminRunsCache,
+  setCachedStoredGarminRuns,
 } from '../garmin/cache.js';
 import { clearGarminTokenCache, verifyGarminApiKey } from '../garmin/client.js';
+import { getGarminSyncStartDate, mergeGarminRunLists } from '../garmin/runList.js';
+
+const GARMIN_PERSONAL_API_DOCS =
+  'https://connect.garmin.com/app/settings/personalApiToken';
 
 async function getAthlete(googleSubject: string) {
   const athlete = await getAthleteByGoogleSubject(googleSubject);
@@ -45,7 +55,7 @@ export async function getGarminServiceStatus(googleSubject: string) {
     connectedAt: connection?.connectedAt ?? null,
     program: 'personal',
     cache: getCacheMode(),
-    docs: 'https://connect.garmin.com/app/settings/personalApiToken',
+    docs: GARMIN_PERSONAL_API_DOCS,
   };
 }
 
@@ -103,9 +113,60 @@ export async function getRuns(
     athleteId,
     apiKey,
   });
+  const cachedStoredRuns = await getCachedStoredGarminRuns(athleteId);
+  const cachedRunIds = new Set(cachedStoredRuns?.map((run) => run.id) ?? []);
+  const mayInsertRuns = result.runs.some((run) => !cachedRunIds.has(run.id));
+  if (mayInsertRuns) await invalidateStoredGarminRunsCache(athleteId);
+
   const insertedRuns = await persistGarminActivities(athleteId, result.runs);
   if (insertedRuns.length > 0) await invalidateFitnessWidgetCache(googleSubject);
   return { ...result, newRunsCount: insertedRuns.length };
+}
+
+async function loadStoredGarminRuns(athleteId: string) {
+  const cached = await getCachedStoredGarminRuns(athleteId);
+  if (cached != null) return cached;
+
+  const runs = await listStoredGarminActivities(athleteId);
+  await setCachedStoredGarminRuns(athleteId, runs);
+  return runs;
+}
+
+export async function getGarminRunsPage(googleSubject: string) {
+  const athlete = await getAthlete(googleSubject);
+  const [connection, storedRuns] = await Promise.all([
+    getGarminConnectionMetadata(athlete.id),
+    loadStoredGarminRuns(athlete.id),
+  ]);
+  const setupUrl = GARMIN_PERSONAL_API_DOCS;
+
+  if (!connection) {
+    return { configured: false, setupUrl, runs: storedRuns };
+  }
+
+  try {
+    const now = new Date();
+    const endDate = now.toISOString().slice(0, 10);
+    const result = await getRuns(googleSubject, {
+      startDate: getGarminSyncStartDate(storedRuns, now),
+      endDate,
+      limit: 50,
+      allPages: true,
+      refresh: true,
+    });
+    const runs = mergeGarminRunLists(storedRuns, result.runs);
+    if (result.runs.length > 0) {
+      await setCachedStoredGarminRuns(athlete.id, runs);
+    }
+    return { configured: true, setupUrl, runs };
+  } catch (error) {
+    return {
+      configured: true,
+      setupUrl,
+      runs: storedRuns,
+      syncError: error instanceof Error ? error.message : 'Could not sync Garmin activities.',
+    };
+  }
 }
 
 export async function getRunDetail(

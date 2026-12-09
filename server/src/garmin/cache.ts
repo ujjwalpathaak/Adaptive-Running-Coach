@@ -6,6 +6,7 @@ import {
   type GarminRunRow,
 } from './client.js';
 
+const STORED_RUNS_TTL_SEC = 24 * 60 * 60;
 const LIST_TTL_SEC = Number(process.env.GARMIN_CACHE_TTL_SEC ?? 15 * 60);
 const DETAIL_TTL_SEC = Number(process.env.GARMIN_DETAIL_CACHE_TTL_SEC ?? 60 * 60);
 const KEY_PREFIX = 'garmin:';
@@ -26,6 +27,27 @@ function listKey(
 
 function detailKey(athleteId: string, id: string): string {
   return `${athletePrefix(athleteId)}run:${id}`;
+}
+
+function storedRunsKey(athleteId: string): string {
+  return `${athletePrefix(athleteId)}stored-runs`;
+}
+
+export async function getCachedStoredGarminRuns(
+  athleteId: string,
+): Promise<GarminRunRow[] | null> {
+  return cacheGet<GarminRunRow[]>(storedRunsKey(athleteId));
+}
+
+export async function setCachedStoredGarminRuns(
+  athleteId: string,
+  runs: GarminRunRow[],
+): Promise<void> {
+  await cacheSet(storedRunsKey(athleteId), runs, STORED_RUNS_TTL_SEC);
+}
+
+export async function invalidateStoredGarminRunsCache(athleteId: string): Promise<void> {
+  await cacheDelByPrefix(storedRunsKey(athleteId));
 }
 
 export async function getCachedGarminRuns(options: {

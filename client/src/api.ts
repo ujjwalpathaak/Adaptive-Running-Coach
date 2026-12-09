@@ -81,9 +81,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  getGarminRuns: async (opts?: { refresh?: boolean }) => {
-    const qs = opts?.refresh ? '?refresh=1' : ''
-    const res = await authenticatedFetch(`/api/garmin/runs${qs}`)
+  getGarminRuns: async () => {
+    const res = await authenticatedFetch('/api/garmin/runs')
     const body = (await res.json()) as GarminRunsResponse
     if (!res.ok && res.status !== 503) {
       throw new Error(body.error || `Request failed: ${res.status}`)
@@ -100,16 +99,14 @@ export const api = {
     request<{ disconnected: boolean }>('/api/garmin/connection', {
       method: 'DELETE',
     }),
-  getGarminRunDetail: (id: string, opts?: { refresh?: boolean }) => {
-    const qs = opts?.refresh ? '?refresh=1' : ''
-    return request<{
+  getGarminRunDetail: (id: string) =>
+    request<{
       configured: true
       source: string
       cache: 'hit' | 'miss'
       store: 'redis' | 'memory'
       run: GarminRunDetail
-    }>(`/api/garmin/runs/${encodeURIComponent(id)}${qs}`)
-  },
+    }>(`/api/garmin/runs/${encodeURIComponent(id)}`),
   clearGarminCache: () =>
     request<{ cleared: true; removed: number; store: 'redis' | 'memory' }>(
       '/api/garmin/cache/clear',

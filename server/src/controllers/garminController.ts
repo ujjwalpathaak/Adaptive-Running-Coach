@@ -15,8 +15,8 @@ import {
   connectGarmin,
   disconnectGarmin,
   getGarminServiceStatus,
+  getGarminRunsPage,
   getRunDetail,
-  getRuns,
   isGarminServiceConfigured,
 } from '../service/garminService.js';
 
@@ -69,31 +69,26 @@ export async function getGarminRunsController(req: Request, res: Response): Prom
     if (startDate && endDate && startDate > endDate) {
       throw badRequest('startDate must be on or before endDate.');
     }
-    const limit =
-      req.query.limit === undefined
-        ? 50
-        : requireFiniteNumber(req.query.limit, 'limit');
-    if (!Number.isInteger(limit) || limit < 1) {
+    const limit = req.query.limit === undefined
+      ? undefined
+      : requireFiniteNumber(req.query.limit, 'limit');
+    if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) {
       throw badRequest('limit must be a positive integer.');
     }
-    const refresh = parseRefreshFlag(req.query.refresh);
 
-    if (!(await isGarminServiceConfigured(googleSubject))) {
-      sendGarminNotConfigured(res);
-      return;
+    const result = await getGarminRunsPage(googleSubject);
+    let runs = result.runs;
+    if (startDate) {
+      runs = runs.filter((run) => run.startTime.slice(0, 10) >= startDate);
     }
-    const { runs, cache, store } = await getRuns(googleSubject, {
-      startDate,
-      endDate,
-      limit,
-      refresh,
-    });
+    if (endDate) {
+      runs = runs.filter((run) => run.startTime.slice(0, 10) <= endDate);
+    }
+    if (limit !== undefined) runs = runs.slice(0, limit);
 
     res.json({
-      configured: true,
-      source: 'garmin-personal-api',
-      cache,
-      store,
+      ...result,
+      source: 'database+garmin-personal-api',
       runs,
     });
   } catch (err) {

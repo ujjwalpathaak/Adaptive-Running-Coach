@@ -360,7 +360,6 @@ export function Dashboard() {
 
           <section className="dash__section" aria-labelledby="plan-heading">
             <h2 id="plan-heading">This week’s plan</h2>
-            <p className="dash__section-support">{plan.focus}</p>
             <ol className="plan-list">
               {plan.sessions.map((session, index) => {
                 const isToday = session.date === todayStamp()

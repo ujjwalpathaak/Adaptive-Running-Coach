@@ -241,10 +241,9 @@ export interface GarminRunRow {
 export interface GarminRunsResponse {
   configured: boolean
   source?: string
-  cache?: 'hit' | 'miss'
-  store?: 'redis' | 'memory'
   runs?: GarminRunRow[]
   error?: string
+  syncError?: string
   setupUrl?: string
 }
 

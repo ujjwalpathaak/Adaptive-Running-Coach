@@ -86,11 +86,6 @@
   margin-top: 1rem;
 }
 
-.runs__cache {
-  font-size: 0.85rem;
-  color: var(--color-sage);
-}
-
 .runs__table-wrap {
   margin-top: 1.5rem;
   overflow-x: auto;
@@ -158,10 +153,6 @@
 .detail-page__body {
   margin-left: auto;
   margin-right: auto;
-}
-
-.detail-page .runs__actions {
-  justify-content: center;
 }
 
 .detail-page .runs__table th,
