@@ -17,7 +17,6 @@ import {
 import {
   createPlanController,
   endPlanController,
-  evaluatePlanRunController,
   getFitnessProfileController,
   getCurrentPlanController,
 } from "../controllers/planController.js";
@@ -32,7 +31,7 @@ apiRouter.get("/health", (_req, res) => {
     ok: true,
     service: "adaptive-running-coach",
     cache: getCacheMode(),
-    engine: { goalModel: "race_pace", adaptationStyle: "progressive" },
+    engine: { planStrategy: "race-date-static" },
     googleAuthConfigured: Boolean(process.env.GOOGLE_CLIENT_ID?.trim()),
   });
 });
@@ -55,4 +54,3 @@ apiRouter.get("/fitness/widget", getFitnessWidgetController);
 apiRouter.get("/plan/current", getCurrentPlanController);
 apiRouter.post("/plan", createPlanController);
 apiRouter.post("/plan/end", endPlanController);
-apiRouter.post("/plan/evaluate", evaluatePlanRunController);

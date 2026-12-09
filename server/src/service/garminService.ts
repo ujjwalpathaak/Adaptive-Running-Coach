@@ -2,8 +2,6 @@ import { getCacheMode } from '../helpers/redisCache.js';
 import { invalidateFitnessWidgetCache } from '../helpers/fitnessWidgetCache.js';
 import { decryptSecret, encryptSecret } from '../helpers/secretEncryption.js';
 import { httpError } from '../helpers/httpErrors.js';
-import { lateFadeFromLaps } from '../engine/fade.js';
-import type { EvaluateRunInput } from '../models/plan.js';
 import {
   listStoredGarminActivities,
   persistGarminActivities,
@@ -182,34 +180,4 @@ export async function clearCache(googleSubject: string) {
   const athlete = await getAthlete(googleSubject);
   const result = await clearCachedGarminData(athlete.id);
   return { ...result, store: getCacheMode() };
-}
-
-export async function getEvaluateInputFromRun(
-  googleSubject: string,
-  activityId: string,
-): Promise<EvaluateRunInput> {
-  const { run } = await getRunDetail(googleSubject, activityId);
-  const distanceKm = Number(run.performance.distanceKm ?? 0);
-  const durationSec = Number(run.performance.durationSec ?? 0);
-  const avgPaceSecPerKm =
-    run.performance.avgPaceSecPerKm == null
-      ? null
-      : Number(run.performance.avgPaceSecPerKm);
-  const avgHr = run.heartRate.average == null ? null : Number(run.heartRate.average);
-  const lateFadeRatio = lateFadeFromLaps(
-    (run.laps ?? []).map((lap) => ({
-      durationSec: lap.durationSec,
-      distanceKm: lap.distanceKm,
-    })),
-  );
-
-  return {
-    activityId: String(run.id),
-    startTime: String(run.startTimeLocal ?? run.startTimeGmt ?? new Date().toISOString()),
-    distanceKm,
-    durationSec,
-    avgPaceSecPerKm,
-    avgHr,
-    lateFadeRatio,
-  };
 }

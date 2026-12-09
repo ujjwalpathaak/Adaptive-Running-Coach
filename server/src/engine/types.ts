@@ -1,24 +1,8 @@
-import type { GoalFeasibilitySnapshot } from './goalFeasibility.js';
-
 export type TrainingPhase = 'base' | 'build' | 'peak' | 'taper';
-
 export type SessionType = 'easy' | 'quality' | 'long' | 'rest';
-
-/** Day outcome on the current week board */
-export type SessionDayStatus = 'scheduled' | 'completed' | 'skipped';
-
 export type QualityStructure = 'fartlek' | 'intervals' | 'threshold' | 'vo2' | 'steady' | 'tempo';
-
-/** One-variable-at-a-time weekly rhythm (3 build weeks : 1 deload). */
-export type ProgressionFocus = 'volume' | 'pace' | 'deload';
-
-export type PerformanceSignal =
-  | 'on_track'
-  | 'too_hard'
-  | 'too_easy'
-  | 'missed'
-  | 'partial'
-  | 'fatigue';
+export type FitnessReadiness = 'progress' | 'hold' | 'ease';
+export type InitialStrategyFocus = 'distance' | 'pace' | 'deload' | 'maintenance' | 'taper';
 
 export interface PaceBand {
   minSecPerKm: number;
@@ -32,40 +16,57 @@ export interface PaceBands {
   quality: PaceBand;
 }
 
-export interface SessionExpectation {
-  minDistancePct: number;
-  maxDistancePct: number;
-  paceBand: PaceBand | null;
-  /** Optional soft HR cap (bpm); null = unused in v1 unless provided */
-  maxAvgHr: number | null;
-  requireComplete: boolean;
-}
-
 export interface SessionPrescription {
   structure: QualityStructure | 'continuous' | 'rest';
   warmUpKm: number;
   coolDownKm: number;
   workDistanceKm: number | null;
   reps: number | null;
-  /** Work interval duration for rep-based quality sessions (sec) */
   repWorkSec: number | null;
-  /** Recovery interval duration between reps (sec) */
   repRecoverySec: number | null;
   paceBand: PaceBand | null;
+}
+
+export interface PrescribedSession extends SessionPrescription {
   notes: string;
 }
 
-export interface ExtraRunEntry {
-  activityId: string;
-  name: string;
-  distanceKm: number;
-  durationSec: number;
-  avgPaceSecPerKm: number | null;
-  avgHr: number | null;
-  startTime: string;
+export interface InitialStrategyWeek {
+  weekNumber: number;
+  weekOf: string;
+  weekEnds: string;
+  focus: InitialStrategyFocus;
+  targetComfortableDistanceKm: number;
+  targetPaceSecPerKm: number;
+  distanceProgressKm: number;
+  paceImprovementSecPerKm: number;
+  weeklyMileageKm: number;
 }
 
-export type FitnessReadiness = 'progress' | 'hold' | 'ease';
+export interface InitialTrainingStrategyResult {
+  algorithmId: string;
+  startDate: string;
+  targetDate: string;
+  currentComfortableDistanceKm: number;
+  targetDistanceKm: number;
+  currentPaceSecPerKm: number;
+  targetPaceSecPerKm: number;
+  distanceGapKm: number;
+  paceGapSecPerKm: number;
+  weeksAvailable: number;
+  distanceFocusWeeks: number;
+  paceFocusWeeks: number;
+  deloadWeeks: number;
+  taperWeeks: number;
+  distancePerFocusWeekKm: number;
+  paceImprovementPerFocusWeekSecPerKm: number;
+  deloadVolumeReductionFraction: number;
+  taperVolumeReductionFraction: number;
+  roadmap: InitialStrategyWeek[];
+  sessions: EngineSession[];
+}
+
+export type InitialTrainingStrategySnapshot = Omit<InitialTrainingStrategyResult, 'sessions'>;
 
 export interface PlanFitness {
   assessedAt: string;
@@ -75,78 +76,15 @@ export interface PlanFitness {
   typicalSessionKm: number;
   avgPaceSecPerKm: number | null;
   readiness: FitnessReadiness;
-  note: string;
-  goalValidation?: GoalFeasibilitySnapshot;
-}
-
-export interface SyncCursor {
-  activityId: string | null;
-  startTime: string | null;
+  initialStrategy: InitialTrainingStrategySnapshot;
 }
 
 export interface EngineSession {
   id: string;
-  day: string;
   date: string;
   type: SessionType;
   title: string;
   purpose: string;
   distanceKm: number | null;
-  durationSec: number | null;
-  completed: boolean;
-  /** scheduled | completed | skipped (past incomplete workouts) */
-  status: SessionDayStatus;
   prescription: SessionPrescription;
-  expectation: SessionExpectation;
-  linkedActivityId: string | null;
-  lastSignal: PerformanceSignal | null;
-  lastScoreSummary: string | null;
-  /** Actual avg pace from the linked run (sec/km) — feeds live pace recalibration */
-  lastActualPaceSecPerKm: number | null;
-  /** Unplanned Garmin runs synced onto this calendar day */
-  extras: ExtraRunEntry[];
-}
-
-export interface AdaptationAuditEntry {
-  id: string;
-  at: string;
-  signal: PerformanceSignal;
-  rule: string;
-  summary: string;
-  sessionId: string | null;
-  activityId: string | null;
-  mutations: string[];
-}
-
-export interface EnginePlanState {
-  phase: TrainingPhase;
-  daysToRace: number;
-  paceBands: PaceBands;
-  volumeBaselineKm: number;
-  progressiveStreak: number;
-  fatigueStreak: number;
-  audits: AdaptationAuditEntry[];
-}
-
-export interface RunActual {
-  activityId: string;
-  startTime: string;
-  distanceKm: number;
-  durationSec: number;
-  avgPaceSecPerKm: number | null;
-  avgHr: number | null;
-  /** Late-split fade: ratio of last-third pace / first-third pace (>1 = slowed) */
-  lateFadeRatio: number | null;
-}
-
-export interface SessionScore {
-  sessionId: string;
-  activityId: string;
-  signal: PerformanceSignal;
-  summary: string;
-  distancePct: number;
-  paceDeltaSec: number | null;
-  /** Actual avg pace of the run (sec/km), when known */
-  actualPaceSecPerKm: number | null;
-  details: string[];
 }

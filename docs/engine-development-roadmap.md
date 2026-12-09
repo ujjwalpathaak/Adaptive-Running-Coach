@@ -1,4 +1,9 @@
-# Training Engine: Current Behavior and Development Roadmap
+# Legacy Training Engine Behavior and Development Roadmap
+
+> This roadmap predates Strategy 1. New plan creation and current initial-plan
+> behavior are documented in [initial-training-strategy.md](./initial-training-strategy.md).
+> The details below are historical. The progressive plan path and its database
+> fields have been removed; they do not describe the current implementation.
 
 This is the working reference for understanding, reviewing, and changing the
 Adaptive Running Coach engine. It records both what the code does today and the

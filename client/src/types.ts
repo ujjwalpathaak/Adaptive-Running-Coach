@@ -15,15 +15,6 @@ export interface Activity {
 }
 
 export type SessionType = 'easy' | 'quality' | 'long' | 'rest'
-export type SessionDayStatus = 'scheduled' | 'completed' | 'skipped'
-export type TrainingPhase = 'base' | 'build' | 'peak' | 'taper'
-export type PerformanceSignal =
-  | 'on_track'
-  | 'too_hard'
-  | 'too_easy'
-  | 'missed'
-  | 'partial'
-  | 'fatigue'
 
 export interface PaceBand {
   minSecPerKm: number
@@ -46,28 +37,45 @@ export interface SessionPrescription {
   repWorkSec?: number | null
   repRecoverySec?: number | null
   paceBand: PaceBand | null
-  notes: string
-}
-
-export interface SessionExpectation {
-  minDistancePct: number
-  maxDistancePct: number
-  paceBand: PaceBand | null
-  maxAvgHr: number | null
-  requireComplete: boolean
-}
-
-export interface ExtraRunEntry {
-  activityId: string
-  name: string
-  distanceKm: number
-  durationSec: number
-  avgPaceSecPerKm: number | null
-  avgHr: number | null
-  startTime: string
 }
 
 export type FitnessReadiness = 'progress' | 'hold' | 'ease'
+
+export type InitialStrategyFocus = 'distance' | 'pace' | 'deload' | 'maintenance' | 'taper'
+
+export interface InitialStrategyWeek {
+  weekNumber: number
+  weekOf: string
+  weekEnds: string
+  focus: InitialStrategyFocus
+  targetComfortableDistanceKm: number
+  targetPaceSecPerKm: number
+  distanceProgressKm: number
+  paceImprovementSecPerKm: number
+  weeklyMileageKm: number
+}
+
+export interface InitialTrainingStrategy {
+  algorithmId: string
+  startDate: string
+  targetDate: string
+  currentComfortableDistanceKm: number
+  targetDistanceKm: number
+  currentPaceSecPerKm: number
+  targetPaceSecPerKm: number
+  distanceGapKm: number
+  paceGapSecPerKm: number
+  weeksAvailable: number
+  distanceFocusWeeks: number
+  paceFocusWeeks: number
+  deloadWeeks: number
+  taperWeeks: number
+  distancePerFocusWeekKm: number
+  paceImprovementPerFocusWeekSecPerKm: number
+  deloadVolumeReductionFraction: number
+  taperVolumeReductionFraction: number
+  roadmap: InitialStrategyWeek[]
+}
 
 export interface PlanFitness {
   assessedAt: string
@@ -77,75 +85,30 @@ export interface PlanFitness {
   typicalSessionKm: number
   avgPaceSecPerKm: number | null
   readiness: FitnessReadiness
-  note: string
-}
-
-export interface SyncCursor {
-  activityId: string | null
-  startTime: string | null
+  initialStrategy: InitialTrainingStrategy
 }
 
 export interface PlanSession {
   id: string
-  day: string
-  date?: string
+  date: string
   type: SessionType
   title: string
   purpose: string
   distanceKm: number | null
-  durationSec: number | null
-  completed: boolean
-  status?: SessionDayStatus
-  prescription?: SessionPrescription
-  expectation?: SessionExpectation
-  linkedActivityId?: string | null
-  lastSignal?: PerformanceSignal | null
-  lastScoreSummary?: string | null
-  lastActualPaceSecPerKm?: number | null
-  extras?: ExtraRunEntry[]
-}
-
-export interface AdaptationAuditEntry {
-  id: string
-  at: string
-  signal: PerformanceSignal
-  rule: string
-  summary: string
-  sessionId: string | null
-  activityId: string | null
-  mutations: string[]
+  prescription: SessionPrescription
 }
 
 export interface TrainingPlan {
   id: string
-  status: 'active'
   createdAt: string
   title: string
   raceDistanceKm: number
   raceGoalTimeSec: number
   targetDate: string
   trainingDaysPerWeek: number
-  weeklyMileageTargetKm: number
-  currentWeeklyMileageKm: number
-  focus: string
-  weekOf: string
   sessions: PlanSession[]
-  phase: TrainingPhase
-  daysToRace: number
   paceBands: PaceBands
-  volumeBaselineKm: number
-  progressiveStreak: number
-  fatigueStreak: number
-  audits: AdaptationAuditEntry[]
-  adaptationStyle: 'progressive'
-  goalModel: 'race_pace'
-  syncCursor: SyncCursor
   fitness: PlanFitness
-  startingPaceSecPerKm?: number | null
-  startingDaysToRace?: number
-  weeksSinceStart?: number
-  lastPaceBlend?: number
-  progressionFocus?: 'volume' | 'pace' | 'deload'
 }
 
 export interface CreatePlanInput {
@@ -208,23 +171,6 @@ export interface FitnessWidgetResponse {
   qualifyingRunCount: number
   requiredRunCount: number
   rows: FitnessDistanceSummaryRow[]
-}
-
-export interface SessionScore {
-  sessionId: string
-  activityId: string
-  signal: PerformanceSignal
-  summary: string
-  distancePct: number
-  paceDeltaSec: number | null
-  details: string[]
-}
-
-export interface EvaluateResult {
-  plan: TrainingPlan
-  score: SessionScore
-  matchedSessionId: string
-  fatigueDetected: boolean
 }
 
 export interface GarminRunRow {

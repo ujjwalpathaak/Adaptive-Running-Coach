@@ -53,9 +53,22 @@ To retain ended training plans as soft-deleted history, apply:
 psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/migrations/20261208_soft_delete_training_plans.sql
 ```
 
-The models expose database CRUD helpers. `/api/health` and `POST /api/auth/session` are
-public; other API routes require an authenticated session. Reapplying the schema creates
-new tables such as Garmin fitness sync state and per-distance cursors without seeding rows.
+For existing databases, apply the initial strategy migration and then remove the retired
+progressive-plan data and columns:
+
+```bash
+psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/migrations/20261209_initial_training_strategy.sql
+psql -d adaptive_running_coach -v ON_ERROR_STOP=1 -f sql/migrations/20261209_static_plan_only.sql
+```
+
+The static-plan migration deletes legacy progressive plans and their sessions, removes
+the adaptation audit table and unused plan/session columns, and removes duplicated
+prescription notes. Back up the database before applying it.
+
+The plan model persists the full static schedule transactionally in PostgreSQL.
+`/api/health` and `POST /api/auth/session` are public; other API routes require an
+authenticated session. Reapplying the schema creates new tables such as Garmin fitness
+sync state and per-distance cursors without seeding rows.
 
 The client uses Google Identity Services to exchange a Google ID token for a revocable,
 PostgreSQL-backed session. The API stores only a SHA-256 hash of a randomly generated
@@ -76,10 +89,6 @@ CLIENT_ORIGINS=http://localhost:5173,https://your-client.example.com
 # client/.env.local
 VITE_GOOGLE_CLIENT_ID=your-web-client-id
 ```
-
-The current plan service keeps plans in memory, isolated by verified Google subject. Plan
-data is not yet durable across server restarts; PostgreSQL plan persistence and retained
-week history are the next step.
 
 ## Per-athlete Garmin key
 

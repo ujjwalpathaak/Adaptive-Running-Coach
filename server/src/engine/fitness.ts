@@ -8,8 +8,8 @@ export const MIN_RUN_DURATION_SEC = 30 * 60;
 export const CALIBRATION_RUN_COUNT = 3;
 /** Minimum days between "today" and the race date, so there's a real week to build */
 export const MIN_LEAD_DAYS_TO_RACE = 7;
-export const MIN_TRAINING_DAYS_PER_WEEK = 2;
-export const MAX_TRAINING_DAYS_PER_WEEK = 7;
+export const MIN_TRAINING_DAYS_PER_WEEK = 1;
+export const MAX_TRAINING_DAYS_PER_WEEK = 5;
 export const MIN_RACE_DISTANCE_KM = 1;
 
 export type FitnessReadiness = 'progress' | 'hold' | 'ease';
@@ -23,8 +23,6 @@ export interface FitnessSnapshot {
   typicalSessionKm: number;
   avgPaceSecPerKm: number | null;
   readiness: FitnessReadiness;
-  note: string;
-  volumeBaselineKm: number;
 }
 
 export interface FitnessGateResult {
@@ -118,12 +116,11 @@ export function estimateCurrentPaceSecPerKm(runs: GarminRunRow[]): number | null
 
 /**
  * Calibrate current fitness from the last 3 qualifying runs only.
- * Volume/pace floors come from those runs; path to race goal is handled by progression.
+ * The initial race-date strategy uses this snapshot as its starting point.
  */
 export function assessFitness(
   runs: GarminRunRow[],
   paceBands: PaceBands,
-  raceDistanceKm: number,
   trainingDays: number,
 ): FitnessSnapshot {
   const gate = assertFitnessReady(runs);
@@ -140,7 +137,7 @@ export function assessFitness(
   );
 
   const abilityWeeklyKm = round1(
-    longestRunKm + typicalSessionKm * Math.max(1, trainingDays - 1),
+    longestRunKm + typicalSessionKm * Math.max(0, trainingDays - 1),
   );
   const sumLast3Km = round1(calibration.reduce((s, r) => s + r.distanceKm, 0));
   // Approximate a week from last-3 total (spread across training days)
@@ -155,27 +152,16 @@ export function assessFitness(
   const highHrCount = calibration.filter((r) => r.avgHr != null && r.avgHr >= 165).length;
 
   let readiness: FitnessReadiness = 'hold';
-  let note = `Calibrated on last ${calibration.length} runs (longest ${longestRunKm} km, typical ~${typicalSessionKm} km).`;
 
   if (highHrCount >= 2) {
     readiness = 'ease';
-    note = `Last ${calibration.length} runs show elevated HR — start conservatively near your ${longestRunKm} km capability, then progress toward the race goal.`;
   } else if (
     avgPaceSecPerKm != null &&
     avgPaceSecPerKm <= easyMid + 10 &&
     highHrCount <= 1
   ) {
     readiness = 'progress';
-    note = `Last ${calibration.length} runs look sustainable at ~${longestRunKm}/${typicalSessionKm} km — begin the path toward race goal.`;
-  } else {
-    readiness = 'hold';
-    note = `Last ${calibration.length} runs set your starting point (~${longestRunKm} km long, ~${typicalSessionKm} km typical). Plan builds from here toward the race goal.`;
   }
-
-  // Starting volume = what last-3 prove you can do (progression lifts this later)
-  let volumeBaselineKm = abilityWeeklyKm;
-  if (readiness === 'progress') volumeBaselineKm = round1(volumeBaselineKm * 1.03);
-  if (readiness === 'ease') volumeBaselineKm = round1(volumeBaselineKm * 0.95);
 
   return {
     assessedAt: new Date().toISOString(),
@@ -185,8 +171,6 @@ export function assessFitness(
     typicalSessionKm,
     avgPaceSecPerKm: avgPaceSecPerKm == null ? null : Math.round(avgPaceSecPerKm),
     readiness,
-    note,
-    volumeBaselineKm,
   };
 }
 

@@ -2,7 +2,6 @@ import type {
   Activity,
   Athlete,
   CreatePlanInput,
-  EvaluateResult,
   FitnessCheckResponse,
   FitnessWidgetResponse,
   GarminConnectionStatus,
@@ -75,11 +74,6 @@ export const api = {
   endPlan: () =>
     request<{ ended: true; plan: TrainingPlan }>('/api/plan/end', {
       method: 'POST',
-    }),
-  evaluateRun: (body: { activityId: string } | Record<string, unknown>) =>
-    request<EvaluateResult>('/api/plan/evaluate', {
-      method: 'POST',
-      body: JSON.stringify(body),
     }),
   getGarminRuns: async () => {
     const res = await authenticatedFetch('/api/garmin/runs')

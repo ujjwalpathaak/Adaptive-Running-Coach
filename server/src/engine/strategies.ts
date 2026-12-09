@@ -17,31 +17,14 @@ import {
   type GoalFeasibilityResult,
 } from './goalFeasibility.js';
 import {
-  buildWeekTowardGoal,
-  resolveProgressionFocus,
-  type ProgressionInput,
-  type ProgressionWeek,
-} from './progression.js';
-import { detectFatigue, scoreSession } from './scorer.js';
-import { buildExpectation, buildPrescription } from './templates.js';
-import {
-  buildWeeklyPlan,
-  type WeeklyBuildInput,
-  type WeeklyBuildResult,
-} from './weeklyBuilder.js';
-import type { GarminRunRow } from '../models/garmin.js';
+  generateInitialTrainingStrategy,
+  type InitialTrainingStrategyInput,
+} from './initialTrainingStrategy.js';
 import type {
-  EngineSession,
+  InitialTrainingStrategyResult,
   PaceBands,
-  PerformanceSignal,
-  ProgressionFocus,
-  RunActual,
-  SessionExpectation,
-  SessionPrescription,
-  SessionScore,
-  SessionType,
-  TrainingPhase,
 } from './types.js';
+import type { GarminRunRow } from '../models/garmin.js';
 
 export interface FitnessProfileAlgorithm {
   readonly id: string;
@@ -54,7 +37,6 @@ export interface FitnessProfileAlgorithm {
   assess(
     runs: GarminRunRow[],
     paceBands: PaceBands,
-    raceDistanceKm: number,
     trainingDays: number,
   ): FitnessSnapshot;
 }
@@ -64,42 +46,16 @@ export interface GoalFeasibilityAlgorithm {
   evaluate(input: GoalFeasibilityInput): GoalFeasibilityResult;
 }
 
-export interface PlanProgressionAlgorithm {
+export interface InitialTrainingStrategyAlgorithm {
   readonly id: string;
-  resolveFocus(weeksSinceStart: number): ProgressionFocus;
-  buildWeek(input: ProgressionInput): ProgressionWeek;
-}
-
-export interface WorkoutTypeAlgorithm {
-  readonly id: string;
-  buildPrescription(
-    type: SessionType,
-    distanceKm: number | null,
-    phase: TrainingPhase,
-    paces: PaceBands,
-  ): SessionPrescription;
-  buildExpectation(type: SessionType, prescription: SessionPrescription): SessionExpectation;
-}
-
-export interface WeeklyStructureAlgorithm {
-  readonly id: string;
-  build(input: WeeklyBuildInput): WeeklyBuildResult;
-}
-
-export interface RunEvaluationAlgorithm {
-  readonly id: string;
-  score(session: EngineSession, run: RunActual): SessionScore;
-  detectFatigue(signals: PerformanceSignal[]): boolean;
+  generate(input: InitialTrainingStrategyInput): InitialTrainingStrategyResult;
 }
 
 export interface EngineAlgorithms {
   fitnessProfile: FitnessProfileAlgorithm;
   raceTimeProjection: RaceTimeProjectionAlgorithm;
   goalFeasibility: GoalFeasibilityAlgorithm;
-  progression: PlanProgressionAlgorithm;
-  workoutTypes: WorkoutTypeAlgorithm;
-  weeklyStructure: WeeklyStructureAlgorithm;
-  runEvaluation: RunEvaluationAlgorithm;
+  initialTrainingStrategy: InitialTrainingStrategyAlgorithm;
 }
 
 export class LastThreeRunFitnessAlgorithm implements FitnessProfileAlgorithm {
@@ -123,86 +79,38 @@ export class LastThreeRunFitnessAlgorithm implements FitnessProfileAlgorithm {
   assess(
     runs: GarminRunRow[],
     paceBands: PaceBands,
-    raceDistanceKm: number,
     trainingDays: number,
   ): FitnessSnapshot {
-    return assessFitness(runs, paceBands, raceDistanceKm, trainingDays);
+    return assessFitness(runs, paceBands, trainingDays);
   }
 }
 
 export class PaceGapDistanceGoalFeasibilityAlgorithm implements GoalFeasibilityAlgorithm {
-  readonly id = 'pace-gap-distance-v1';
+  readonly id = 'informational-gap-validation-v2';
 
   evaluate(input: GoalFeasibilityInput): GoalFeasibilityResult {
     return assertGoalFeasible(input);
   }
 }
 
-export class CyclicPlanProgressionAlgorithm implements PlanProgressionAlgorithm {
-  readonly id = 'volume-pace-deload-cycle-v1';
+export class RaceDateInitialTrainingStrategyAlgorithm implements InitialTrainingStrategyAlgorithm {
+  readonly id = 'initial-distance-pace-deload-v1';
 
-  resolveFocus(weeksSinceStart: number): ProgressionFocus {
-    return resolveProgressionFocus(weeksSinceStart);
-  }
-
-  buildWeek(input: ProgressionInput): ProgressionWeek {
-    return buildWeekTowardGoal(input);
-  }
-}
-
-export class PhaseBasedWorkoutTypeAlgorithm implements WorkoutTypeAlgorithm {
-  readonly id = 'phase-based-workouts-v1';
-
-  buildPrescription(
-    type: SessionType,
-    distanceKm: number | null,
-    phase: TrainingPhase,
-    paces: PaceBands,
-  ): SessionPrescription {
-    return buildPrescription(type, distanceKm, phase, paces);
-  }
-
-  buildExpectation(type: SessionType, prescription: SessionPrescription): SessionExpectation {
-    return buildExpectation(type, prescription);
-  }
-}
-
-export class BasicWeeklyStructureAlgorithm implements WeeklyStructureAlgorithm {
-  readonly id = 'distributed-week-v1';
-
-  constructor(private readonly workouts: WorkoutTypeAlgorithm) {}
-
-  build(input: WeeklyBuildInput): WeeklyBuildResult {
-    return buildWeeklyPlan(input, this.workouts);
-  }
-}
-
-export class PaceAndDistanceRunEvaluationAlgorithm implements RunEvaluationAlgorithm {
-  readonly id = 'pace-distance-signals-v1';
-
-  score(session: EngineSession, run: RunActual): SessionScore {
-    return scoreSession(session, run);
-  }
-
-  detectFatigue(signals: PerformanceSignal[]): boolean {
-    return detectFatigue(signals);
+  generate(input: InitialTrainingStrategyInput): InitialTrainingStrategyResult {
+    return generateInitialTrainingStrategy(input);
   }
 }
 
 export function createEngineAlgorithms(
   overrides: Partial<EngineAlgorithms> = {},
 ): EngineAlgorithms {
-  const workoutTypes = overrides.workoutTypes ?? new PhaseBasedWorkoutTypeAlgorithm();
-
   return {
     fitnessProfile: overrides.fitnessProfile ?? new LastThreeRunFitnessAlgorithm(),
     raceTimeProjection: overrides.raceTimeProjection ?? new PaceExtrapolationAlgorithm(),
-    goalFeasibility: overrides.goalFeasibility ?? new PaceGapDistanceGoalFeasibilityAlgorithm(),
-    progression: overrides.progression ?? new CyclicPlanProgressionAlgorithm(),
-    workoutTypes,
-    weeklyStructure:
-      overrides.weeklyStructure ?? new BasicWeeklyStructureAlgorithm(workoutTypes),
-    runEvaluation: overrides.runEvaluation ?? new PaceAndDistanceRunEvaluationAlgorithm(),
+    goalFeasibility:
+      overrides.goalFeasibility ?? new PaceGapDistanceGoalFeasibilityAlgorithm(),
+    initialTrainingStrategy:
+      overrides.initialTrainingStrategy ?? new RaceDateInitialTrainingStrategyAlgorithm(),
   };
 }
 

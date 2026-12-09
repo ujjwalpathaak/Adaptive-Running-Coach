@@ -7,31 +7,31 @@ const workflow = [
     step: '01',
     title: 'Complete the fitness check',
     description:
-    'Plan setup stays locked until three Garmin runs of at least 30 minutes are available. The Fitness profile widget summarizes median and best full-activity results for standard distances.',
+      'Plan setup stays locked until three Garmin runs of at least 30 minutes are available. Their pace and distance data set the starting point for the plan.',
   },
   {
     step: '02',
-    title: 'Check the race goal',
+    title: 'Calculate the required changes',
     description:
-      'Race distance, goal time, and date are checked against the current running baseline. A rough rule-based check can reject goals that appear too aggressive for the time available.',
+      'The engine compares current distance and pace with the race goals, then divides each gap across the matching focus weeks. These are required targets, not guaranteed performance gains.',
   },
   {
     step: '03',
-    title: 'Build this week',
+    title: 'Generate the full schedule',
     description:
-      'For 2–7 training days, the engine sets a phase from time to race, blends current pace gradually toward goal pace, and schedules easy, quality, long, and rest days.',
+      'The race date sets the horizon. Distance and pace focus alternate when both goals are unmet; a deload is scheduled every third week. Choose 1–5 run days, with at least two rest days.',
   },
   {
     step: '04',
-    title: 'Learn from completed runs',
+    title: 'See every week before you start',
     description:
-      'When the dashboard opens, Garmin runs are matched to this week’s sessions by date and distance. A same-day run between 50% and 160% of the planned distance can match; unmatched runs are shown as extras.',
+      'The dashboard shows the distance and pace target for each week plus dated session prescriptions. Three-run weeks use easy, one quality session, and a long run; intervals and tempo alternate.',
   },
   {
     step: '05',
-    title: 'Progress or ease back',
+    title: 'Execute a fixed initial plan',
     description:
-      'Run signals can adjust upcoming sessions. The weekly cycle alternates its main progression focus and includes a planned lower-volume week; repeated hard or partial runs can also trigger easing.',
+      'This initial strategy is static: activity validation, post-run analysis, automatic recalibration, and schedule adjustments are not enabled.',
   },
 ]
 
@@ -50,9 +50,9 @@ export function TrainingEngine() {
         <p className="dash__eyebrow">How your plan is made</p>
         <h1 id="engine-heading">A plan built from where you are now</h1>
         <p className="engine__intro">
-          The current engine is a set of transparent rules—not an AI coach or a validated
-          medical program. It uses recent Garmin activity as a starting point, treats your
-          race goal as a direction, and adjusts the week as runs come in.
+          The initial-plan engine is a set of transparent rules—not an AI coach or a validated
+          medical program. It uses recent Garmin activity as a starting point and lays out the
+          required steps through race day without claiming those steps predict adaptation.
         </p>
 
         <section aria-labelledby="engine-flow-heading">
@@ -68,30 +68,29 @@ export function TrainingEngine() {
           </ol>
         </section>
 
-        <section className="engine__phases-section" aria-labelledby="phases-heading">
-          <h2 id="phases-heading">Training phases</h2>
+        <section className="engine__phases-section" aria-labelledby="cycle-heading">
+          <h2 id="cycle-heading">Focus and recovery cycle</h2>
           <dl className="engine__phases">
             <div>
-              <dt>Base</dt>
-              <dd>More than 56 days to race</dd>
+              <dt>Distance focus</dt>
+              <dd>Raise the comfortable long-run distance; hold the pace target.</dd>
             </div>
             <div>
-              <dt>Build</dt>
-              <dd>29–56 days to race</dd>
+              <dt>Pace focus</dt>
+              <dd>Move the training pace target toward goal pace; hold distance.</dd>
             </div>
             <div>
-              <dt>Peak</dt>
-              <dd>15–28 days to race</dd>
+              <dt>Deload</dt>
+              <dd>Every third week: reduce session distance by 20% and replace quality with easy running.</dd>
             </div>
             <div>
-              <dt>Taper</dt>
-              <dd>14 days or fewer</dd>
+              <dt>Maintenance</dt>
+              <dd>If both goals are already met, keep the current targets between deloads.</dd>
             </div>
           </dl>
           <p className="engine__phase-note">
-            Quality sessions change with the phase: base uses 8 × 1-minute fartlek efforts,
-            build uses 5 × 3-minute intervals, peak uses 3 × 8-minute threshold efforts, and
-            taper uses 4 × 2-minute sharpeners, each with easy recovery.
+            When both goals need work, distance and pace focus weeks alternate. A quality session is
+            included at most once per week and alternates between intervals and tempo.
           </p>
         </section>
 
@@ -107,8 +106,8 @@ export function TrainingEngine() {
               aerobic work; quality sessions provide a controlled intensity stimulus.
             </li>
             <li>
-              <strong>Progress one main lever at a time.</strong> Volume and pace progression
-              alternate, with lower-volume weeks and easier adjustments when signals are poor.
+              <strong>Progress one main lever at a time.</strong> Distance and pace targets are
+              separated into focus weeks, with a scheduled deload every third week.
             </li>
             <li>
               <strong>Recovery matters.</strong> A plan should be executable and repeatable,
@@ -131,13 +130,10 @@ export function TrainingEngine() {
         <aside className="engine__limits" aria-labelledby="limits-heading">
           <h2 id="limits-heading">What is not covered yet</h2>
           <p>
-            The current version does not account for injury history, sleep, life stress,
-            strength training, or subjective effort. Automatic run scoring relies mainly on
-            distance and pace; heart-rate and fatigue signals are not fully integrated.
-            The fitness profile is derived from Garmin data when requested and is not yet
-            persisted. Optional age, gender, and height inputs are not used in V1 algorithms.
-            Plans currently live in server memory, and race day does not automatically close
-            a plan or record a finish result.
+            No injury, sleep, life-stress, strength-training, or subjective-effort inputs are
+            included. Progression steps do not represent evidence-based safety limits or guaranteed
+            gains. The plan does not validate completed activities, re-estimate fitness, adjust the
+            schedule, or record the race result after creation.
           </p>
         </aside>
       </main>

@@ -257,12 +257,12 @@ export async function persistGarminActivities(
         run.avgPaceSecPerKm,
         run.avgHr == null || !Number.isFinite(run.avgHr) ? null : Math.round(run.avgHr),
       );
-      return `($${base + 1}, NULL, 'garmin', $${base + 2}, $${base + 3}, $${base + 4},
+      return `($${base + 1}, 'garmin', $${base + 2}, $${base + 3}, $${base + 4},
                $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9})`;
     });
     const result = await getDatabasePool().query<{ externalActivityId: string }>(
       `INSERT INTO run_activities (
-         athlete_id, plan_session_id, source, external_activity_id, name, activity_type,
+         athlete_id, source, external_activity_id, name, activity_type,
          start_time, distance_km, duration_sec, avg_pace_sec_per_km, avg_hr
        )
        VALUES ${placeholders.join(', ')}

@@ -81,7 +81,7 @@ Retest roughly every **8–12 weeks** under similar conditions.
 
 **VDOT / calculators:** useful for pace relationships and goal demands; estimates only — combine with athlete feedback and current training.
 
-**V1 implication:** Last-3 median pace is our current anchor. Prefer anchoring training bands to that field estimate, then blend slowly toward race goal (already started). Later: explicit T-Pace from a designated test run or best recent 10k.
+**V1 implication:** Recent-run and median-profile pace provide the starting anchor. The initial strategy moves the pace target only during pace-focus weeks; it does not re-test or recalibrate after creation.
 
 ---
 
@@ -195,7 +195,7 @@ Example:
 
 Progress = work that can be **absorbed**.
 
-**V1 implication:** Monday roll + readiness (progress/hold/ease) should bump **one** of volume or quality density, not both. Cap weekly growth (~5–10%).
+**V1 implication:** Strategy 1 changes distance and pace in separate focus weeks. Required per-week changes are reported as target math, not as evidence-based predictions or a universal safety cap.
 
 ---
 
@@ -212,7 +212,7 @@ Intentional deloads:
 
 Simple model: **3 build + 1 lower**. Some athletes need deload sooner; response guides the plan.
 
-**V1 implication:** Fatigue streak / skipped quality → ease week (we have deload hooks). Make every 4th week an explicit lower-volume template later.
+**V1 implication:** Strategy 1 includes an explicit lower-volume week every third week. It does not currently react to fatigue signals after plan creation.
 
 ---
 
@@ -288,37 +288,29 @@ HR alone is not enough.
 
 ---
 
-## Gap analysis vs Adaptive Running Coach (current)
+## Strategy 1 implementation status
 
-| Guide principle | Status |
-|-----------------|--------|
-| Goal-driven week | Yes — race form drives phase + path |
-| Field pace anchor | Yes — last 3 runs median |
-| Slow blend to race goal | Yes — progression blend, capped by phase |
-| Easy / quality / long triad | Yes — bare template |
-| **Structured quality (reps)** | **Done** — phase-mapped: base=fartlek(8×1/1), build=intervals(5×3/2), peak=threshold(3×8/2), taper=sharpeners(4×2/2). See `engine/templates.ts` |
-| **3-up-1-down deload cycle** | **Done** — `resolveProgressionFocus`: weeks 0,2,4,6…=volume, 1,5,9…=pace, 3,7,11…=deload |
-| **One variable at a time** | **Done** — volume weeks hold pace blend; pace weeks hold volume; deload pulls both back. See `engine/progression.ts` |
-| **Retest / re-anchor pace** | **Partial** — Monday roll recalibrates current pace from this week's *completed* easy/long runs (50/50 blend with prior), not frozen at plan creation. See `recalibratePace` in `server/src/service/planService.ts` |
-| Profile beyond runs | Missing — no strength/sleep/injury inputs |
-| Athlete feedback / RPE | Missing — Garmin only, no subjective input |
-| Goal feasibility check | **Done** — `engine/goalFeasibility.ts` rejects unrealistic pace/distance vs last-3 + calendar |
+The current initial-plan implementation is described in
+[initial-training-strategy.md](./initial-training-strategy.md). It uses the race
+date as the horizon, alternates distance and pace focus when both gaps remain,
+and schedules a deload every third week. It supports 1–5 run days, with at most
+one quality run per week and at least two days without running.
 
----
+The required linear distance and pace steps are planning targets needed to meet
+the selected date. They are **not** predictions of adaptation or universal
+safety limits. The research review found no single progression percentage that
+can be recommended for every runner; the plan therefore reports the required
+steps instead of rejecting goals using an arbitrary weekly ceiling.
 
-## Recommended structured approach (for next engine iteration)
+The initial plan is static after creation. Post-run analysis, automatic
+recalibration, schedule adjustment, and individual risk inputs (injury history,
+sleep, strength load, and subjective recovery) remain out of scope.
 
-Align plan creation to this order:
+### Remaining profile limitations
 
-```text
-1. Goal          → event, date, outcome priority
-2. Profile       → last-3 fitness + days available (+ later: load/stress)
-3. Anchor        → T-pace / field pace from last-3 (or designated test)
-4. Week skeleton → easy + quality + long (by days/week)
-5. Paces         → bands relative to anchor; race goal as destination only
-6. Progression   → volume first in base; intensity later when ready
-7. Deload rhythm → every 3–4 weeks or on fatigue signals
-8. Execute loop  → sync runs → score → adapt one lever → Monday rebuild
-```
-
-That matches the guide’s philosophy: **structure, intent, progression, recovery** — with the athlete’s current capacity as the floor and the race as the horizon.
+| Principle | Current limitation |
+|-----------|--------------------|
+| Current fitness anchor | Uses recent Garmin runs and unlocked median fitness profiles |
+| RPE and athlete feedback | RPE guidance is prescribed, but user-entered effort is not collected |
+| Injury, sleep, stress, strength | Not represented in plan generation |
+| Individual safety limits | No evidence-based universal ceiling; no individualized limit can be inferred from current inputs |

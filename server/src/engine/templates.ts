@@ -1,8 +1,7 @@
 import { formatPaceBand } from './paces.js';
 import type {
   PaceBands,
-  SessionExpectation,
-  SessionPrescription,
+  PrescribedSession,
   SessionType,
   TrainingPhase,
 } from './types.js';
@@ -21,7 +20,7 @@ export function buildPrescription(
   distanceKm: number | null,
   phase: TrainingPhase,
   paces: PaceBands,
-): SessionPrescription {
+): PrescribedSession {
   if (type === 'rest' || distanceKm == null) {
     return {
       structure: 'rest',
@@ -71,8 +70,7 @@ export function buildPrescription(
   }
 
   // Quality — structured, rep-based, phase-appropriate (SVGN session formats).
-  // Pace band here is the "quality" band (already anchored to current fitness,
-  // blended toward race goal over time by the progression engine upstream).
+  // Quality efforts stay anchored to current fitness instead of jumping to race pace.
   const warm = Math.min(2, round1(distanceKm * 0.2));
   const cool = Math.min(1.5, round1(distanceKm * 0.15));
   const work = round1(Math.max(1, distanceKm - warm - cool));
@@ -147,48 +145,5 @@ export function buildPrescription(
     repRecoverySec: recoverySec,
     paceBand: band,
     notes: `Short sharpeners · ${reps} x ${fmtMin(workSec)} race effort / ${fmtMin(recoverySec)} easy · ${formatPaceBand(band)}`,
-  };
-}
-
-export function buildExpectation(
-  type: SessionType,
-  prescription: SessionPrescription,
-): SessionExpectation {
-  if (type === 'rest') {
-    return {
-      minDistancePct: 0,
-      maxDistancePct: 0,
-      paceBand: null,
-      maxAvgHr: null,
-      requireComplete: false,
-    };
-  }
-
-  if (type === 'easy') {
-    return {
-      minDistancePct: 0.85,
-      maxDistancePct: 1.2,
-      paceBand: prescription.paceBand,
-      maxAvgHr: null,
-      requireComplete: true,
-    };
-  }
-
-  if (type === 'long') {
-    return {
-      minDistancePct: 0.85,
-      maxDistancePct: 1.15,
-      paceBand: prescription.paceBand,
-      maxAvgHr: null,
-      requireComplete: true,
-    };
-  }
-
-  return {
-    minDistancePct: 0.9,
-    maxDistancePct: 1.15,
-    paceBand: prescription.paceBand,
-    maxAvgHr: null,
-    requireComplete: true,
   };
 }

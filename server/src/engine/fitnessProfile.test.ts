@@ -104,7 +104,7 @@ test('plan validation selects the nearest unlocked median profile, not a best re
   assert.equal(selectGoalFitnessBaseline(profiles, 9)?.currentPaceSecPerKm, 315);
 });
 
-test('current goal feasibility policy returns its calculations as generic metrics', () => {
+test('goal feasibility exposes planning gaps without claiming an unsupported progress ceiling', () => {
   const input: GoalFeasibilityInput = {
     raceDistanceKm: 10,
     raceGoalTimeSec: 3420,
@@ -125,17 +125,17 @@ test('current goal feasibility policy returns its calculations as generic metric
   assert.equal(result.ok, true);
   assert.equal(result.metrics.paceGapFraction, 0.05);
   assert.equal(result.metrics.weeksAvailable, 10);
-  assert.ok(
-    Math.abs(Number(result.metrics.maxPaceGainFraction) - 0.2) < Number.EPSILON,
-  );
+  assert.equal(result.metrics.paceGapSecPerKm, 18);
+  assert.equal(result.metrics.distanceGapKm, 0);
+  assert.equal('maxPaceGainFraction' in result.metrics, false);
 });
 
-test('more weekly training days increase pace allowance conservatively, capped at four days', () => {
+test('large pace and distance gaps remain informational instead of being rejected by heuristics', () => {
   const base: GoalFeasibilityInput = {
     raceDistanceKm: 10,
-    raceGoalTimeSec: 3420,
+    raceGoalTimeSec: 3000,
     daysToRace: 70,
-    trainingDaysPerWeek: 2,
+    trainingDaysPerWeek: 1,
     currentPaceSecPerKm: 360,
     currentPaceDistanceKm: 10,
     currentProfileTimeSec: 3600,
@@ -143,15 +143,15 @@ test('more weekly training days increase pace allowance conservatively, capped a
     currentProfileBestPaceSecPerKm: 360,
     recentRunsMedianPaceSecPerKm: 345,
     calibrationRunIds: ['run-1', 'run-2', 'run-3'],
-    furthestUnlockedDistanceKm: 10,
+    furthestUnlockedDistanceKm: 4,
   };
 
-  const twoDayResult = assertGoalFeasible(base);
-  const fourDayResult = assertGoalFeasible({ ...base, trainingDaysPerWeek: 4 });
-  const sevenDayResult = assertGoalFeasible({ ...base, trainingDaysPerWeek: 7 });
+  const result = assertGoalFeasible(base);
 
-  assert.ok(Number(fourDayResult.metrics.maxPaceGainFraction) > Number(twoDayResult.metrics.maxPaceGainFraction));
-  assert.equal(fourDayResult.metrics.maxPaceGainFraction, sevenDayResult.metrics.maxPaceGainFraction);
-  assert.ok(Math.abs(Number(twoDayResult.metrics.maxPaceGainFraction) - 0.15) < Number.EPSILON);
-  assert.ok(Math.abs(Number(fourDayResult.metrics.maxPaceGainFraction) - 0.25) < Number.EPSILON);
+  assert.equal(result.ok, true);
+  assert.equal(result.metrics.paceGapSecPerKm, 60);
+  assert.equal(result.metrics.distanceGapKm, 6);
+
+  const invalid = assertGoalFeasible({ ...base, daysToRace: Number.NaN });
+  assert.equal(invalid.ok, false);
 });

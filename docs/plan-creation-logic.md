@@ -1,7 +1,12 @@
-# Plan creation logic (Adaptive Running Coach)
+# Legacy adaptive plan creation logic (historical)
 
-How the Fitness Check gates `POST /api/plan`, and how the current service builds
-a locked training week from Garmin fitness + race goal.
+> This describes the previous one-week adaptive creation flow and is retained
+> for historical context. New plans use the fixed, race-date-based Strategy 1
+> documented in [initial-training-strategy.md](./initial-training-strategy.md).
+> The progressive plan path has been removed. The static-plan migration deletes
+> legacy progressive plan rows and removes their unused database columns.
+
+How the former Fitness Check gated `POST /api/plan` and built one week at a time.
 
 Related: [running-plan-guide-learnings.md](./running-plan-guide-learnings.md) (external coaching principles).
 Detailed current-state audit and staged design:

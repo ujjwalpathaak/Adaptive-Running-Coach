@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../api'
 import { FitnessWidget } from '../components/FitnessWidget'
+import { InitialTrainingPlanView } from '../components/InitialTrainingPlanView'
 import { MainNavigation } from '../components/MainNavigation'
 import type { Athlete, TrainingPlan } from '../types'
 import {
@@ -10,7 +11,6 @@ import {
   formatDuration,
   formatPace,
   formatPaceBand,
-  todayStamp,
 } from '../utils/format'
 import './Dashboard.css'
 
@@ -23,8 +23,8 @@ const emptySetup = {
   trainingDaysPerWeek: 3,
 }
 
-const MIN_TRAINING_DAYS = 2
-const MAX_TRAINING_DAYS = 7
+const MIN_TRAINING_DAYS = 1
+const MAX_TRAINING_DAYS = 5
 const MIN_RACE_DISTANCE_KM = 1
 const MIN_LEAD_DAYS_TO_RACE = 7
 
@@ -147,11 +147,6 @@ export function Dashboard() {
     }
   }
 
-  const mileageProgress =
-    plan && plan.weeklyMileageTargetKm > 0
-      ? Math.min(100, (plan.currentWeeklyMileageKm / plan.weeklyMileageTargetKm) * 100)
-      : 0
-
   return (
     <div className="dash">
       <header className="dash__top">
@@ -172,17 +167,16 @@ export function Dashboard() {
 
       <FitnessWidget />
 
-      {loading && <p className="dash__loading">Syncing coaching data…</p>}
+      {loading && <p className="dash__loading">Loading your saved plan…</p>}
 
       {!loading && !plan && (
         <section className="dash__setup" aria-labelledby="setup-heading">
           <p className="dash__eyebrow">No active plan</p>
           <h1 id="setup-heading">Set up your training plan</h1>
           <p className="dash__section-support">
-            Uses your last 3 runs (30+ min) for readiness and training-volume assessment, and your
-            unlocked median distance profiles to check the goal pace and distance. After start, the
-            plan is locked; new runs sync when you open the dashboard; weeks advance toward the goal
-            on Mondays.
+            Uses your last 3 qualifying runs and fitness profiles to set a starting point, then
+            generates a dated schedule through race day. The plan is fixed after creation: activity
+            validation, recalibration, and automatic adjustments are not enabled in this strategy.
           </p>
 
           <div className="setup-requirements" aria-label="Minimum requirements to start a plan">
@@ -199,8 +193,8 @@ export function Dashboard() {
               <li>Race date at least {MIN_LEAD_DAYS_TO_RACE} days from today</li>
               <li>Race distance at least {MIN_RACE_DISTANCE_KM} km</li>
               <li>
-                Goal time must be realistic from your median fitness profile — overly ambitious
-                goals are rejected with guidance
+                Required distance and pace changes will be shown as planning targets, not guaranteed
+                performance gains
               </li>
             </ul>
           </div>
@@ -297,10 +291,7 @@ export function Dashboard() {
           <section className="dash__goal" aria-labelledby="goal-heading">
             <div className="dash__goal-main">
               <p className="dash__eyebrow">
-                Active · {plan.phase} · {plan.fitness.readiness}
-                {plan.progressionFocus
-                  ? ` · week ${plan.weeksSinceStart ?? 0} focus: ${plan.progressionFocus}`
-                  : ''}
+                Active · race-date strategy · {plan.fitness.readiness}
               </p>
               <h1 id="goal-heading">{plan.title}</h1>
               <p className="dash__goal-meta">
@@ -308,8 +299,8 @@ export function Dashboard() {
                 {daysUntil(plan.targetDate)} days out · race day {formatDate(plan.targetDate)}
               </p>
               <p className="dash__goal-meta">
-                {plan.trainingDaysPerWeek} training days · {plan.weeklyMileageTargetKm} km planned /
-                week · race goal pace {formatPace(plan.paceBands.goalSecPerKm)}
+                {plan.trainingDaysPerWeek} training days · race goal pace{' '}
+                {formatPace(plan.paceBands.goalSecPerKm)}
               </p>
               <div className="pace-bands" aria-label="Training pace bands from recent runs">
                 <div>
@@ -334,18 +325,6 @@ export function Dashboard() {
                   </strong>
                 </div>
               </div>
-              <div className="progress" aria-label="Weekly mileage progress">
-                <div className="progress__track">
-                  <div
-                    className="progress__fill"
-                    style={{ ['--progress' as string]: `${mileageProgress}%` }}
-                  />
-                </div>
-                <p className="progress__label">
-                  {plan.currentWeeklyMileageKm.toFixed(1)} / {plan.weeklyMileageTargetKm} km this
-                  week
-                </p>
-              </div>
             </div>
 
             <button
@@ -358,73 +337,7 @@ export function Dashboard() {
             </button>
           </section>
 
-          <section className="dash__section" aria-labelledby="plan-heading">
-            <h2 id="plan-heading">This week’s plan</h2>
-            <ol className="plan-list">
-              {plan.sessions.map((session, index) => {
-                const isToday = session.date === todayStamp()
-                const status = session.status ?? (session.completed ? 'completed' : 'scheduled')
-                return (
-                  <li
-                    key={session.id}
-                    className={[
-                      'plan-row',
-                      `plan-row--${session.type}`,
-                      status === 'completed' ? 'is-done' : '',
-                      status === 'skipped' ? 'is-skipped' : '',
-                      isToday ? 'is-today' : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' ')}
-                    style={{ animationDelay: `${0.05 * index}s` }}
-                  >
-                    <span className="plan-row__day">{session.day}</span>
-                    <div className="plan-row__body">
-                      <p className="plan-row__title">
-                        {session.title}
-                        {isToday && <span className="plan-row__pin">Today</span>}
-                        {status === 'completed' && (
-                          <span className="plan-row__badge">Completed</span>
-                        )}
-                        {status === 'skipped' && (
-                          <span className="plan-row__badge plan-row__badge--skipped">Skipped</span>
-                        )}
-                      </p>
-                      <p className="plan-row__purpose">{session.purpose}</p>
-                      {session.prescription?.notes && (
-                        <p className="plan-row__rx">{session.prescription.notes}</p>
-                      )}
-                      {session.lastScoreSummary && status !== 'scheduled' && (
-                        <p className="plan-row__score">{session.lastScoreSummary}</p>
-                      )}
-                      {(session.extras ?? []).map((extra) => (
-                        <p key={extra.activityId} className="plan-row__extra">
-                          <span className="plan-row__extra-label">Extra</span> {extra.name} ·{' '}
-                          {extra.distanceKm.toFixed(1)} km
-                          {extra.avgPaceSecPerKm != null
-                            ? ` · ${formatPace(extra.avgPaceSecPerKm)}`
-                            : ''}
-                          {extra.avgHr != null ? ` · HR ${extra.avgHr}` : ''}
-                        </p>
-                      ))}
-                    </div>
-                    <span className="plan-row__load">
-                      {session.distanceKm != null ? `${session.distanceKm} km` : '—'}
-                      {session.durationSec != null
-                        ? ` · ${formatDuration(session.durationSec)}`
-                        : ''}
-                      {session.prescription?.paceBand
-                        ? ` · ${formatPaceBand(
-                            session.prescription.paceBand.minSecPerKm,
-                            session.prescription.paceBand.maxSecPerKm,
-                          )}`
-                        : ''}
-                    </span>
-                  </li>
-                )
-              })}
-            </ol>
-          </section>
+          <InitialTrainingPlanView plan={plan} />
         </>
       )}
     </div>

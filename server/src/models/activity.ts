@@ -17,7 +17,6 @@ interface StoredFitnessRunRow {
 export interface Activity {
   id: string;
   athleteId: string;
-  planSessionId: string | null;
   source: ActivitySource;
   externalActivityId: string | null;
   name: string;
@@ -50,7 +49,6 @@ interface ActivityRow extends Omit<
 const ACTIVITY_COLUMNS = `
   id,
   athlete_id AS "athleteId",
-  plan_session_id AS "planSessionId",
   source,
   external_activity_id AS "externalActivityId",
   name,
@@ -79,14 +77,13 @@ function mapActivity(row: ActivityRow): Activity {
 export async function createActivity(input: CreateActivityInput): Promise<Activity> {
   const result = await getDatabasePool().query<ActivityRow>(
     `INSERT INTO run_activities (
-       athlete_id, plan_session_id, source, external_activity_id, name,
+       athlete_id, source, external_activity_id, name,
        activity_type, start_time, distance_km, duration_sec, avg_pace_sec_per_km, avg_hr
      )
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
      RETURNING ${ACTIVITY_COLUMNS}`,
     [
       input.athleteId,
-      input.planSessionId,
       input.source,
       input.externalActivityId,
       input.name,
@@ -160,23 +157,21 @@ export async function updateActivity(
   const result = await getDatabasePool().query<ActivityRow>(
     `UPDATE run_activities
      SET athlete_id = $2,
-         plan_session_id = $3,
-         source = $4,
-         external_activity_id = $5,
-         name = $6,
-         activity_type = $7,
-         start_time = $8,
-         distance_km = $9,
-         duration_sec = $10,
-         avg_pace_sec_per_km = $11,
-         avg_hr = $12,
+         source = $3,
+         external_activity_id = $4,
+         name = $5,
+         activity_type = $6,
+         start_time = $7,
+         distance_km = $8,
+         duration_sec = $9,
+         avg_pace_sec_per_km = $10,
+         avg_hr = $11,
          updated_at = NOW()
      WHERE id = $1
      RETURNING ${ACTIVITY_COLUMNS}`,
     [
       id,
       input.athleteId,
-      input.planSessionId,
       input.source,
       input.externalActivityId,
       input.name,
