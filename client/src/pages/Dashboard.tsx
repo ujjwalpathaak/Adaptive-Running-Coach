@@ -2,16 +2,10 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../api'
 import { FitnessWidget } from '../components/FitnessWidget'
-import { InitialTrainingPlanView } from '../components/InitialTrainingPlanView'
 import { MainNavigation } from '../components/MainNavigation'
-import type { Athlete, TrainingPlan } from '../types'
-import {
-  daysUntil,
-  formatDate,
-  formatDuration,
-  formatPace,
-  formatPaceBand,
-} from '../utils/format'
+import { PlanView } from '../components/PlanView'
+import type { SavedPlan } from '../types'
+import { daysUntil, formatDate, formatDuration, formatPace, todayStamp } from '../utils/format'
 import './Dashboard.css'
 
 const emptySetup = {
@@ -20,58 +14,36 @@ const emptySetup = {
   raceGoalHours: '1',
   raceGoalMinutes: '45',
   targetDate: '',
-  trainingDaysPerWeek: 3,
-}
-
-const MIN_TRAINING_DAYS = 1
-const MAX_TRAINING_DAYS = 5
-const MIN_RACE_DISTANCE_KM = 1
-const MIN_LEAD_DAYS_TO_RACE = 7
-
-function minRaceDateStr(): string {
-  const d = new Date()
-  d.setDate(d.getDate() + MIN_LEAD_DAYS_TO_RACE)
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+  runningDaysPerWeek: '3',
 }
 
 export function Dashboard() {
-  const [athlete, setAthlete] = useState<Athlete | null>(null)
-  const [plan, setPlan] = useState<TrainingPlan | null>(null)
+  const [plan, setPlan] = useState<SavedPlan | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [notices, setNotices] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [ending, setEnding] = useState(false)
   const [setup, setSetup] = useState(emptySetup)
 
+  // Loading the dashboard triggers the weekly resync and the race-eve assessment.
   useEffect(() => {
-    let cancelled = false
-
-    async function load() {
-      try {
-        setLoading(true)
-        setError(null)
-        const [athleteData, planData] = await Promise.all([
-          api.getAthlete(),
-          api.getCurrentPlan(),
-        ])
-        if (cancelled) return
-        setAthlete(athleteData)
-        setPlan(planData.plan)
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Failed to load dashboard')
-        }
-      } finally {
-        if (!cancelled) setLoading(false)
-      }
-    }
-
-    void load()
+    let active = true
+    api
+      .syncPlan()
+      .then((result) => {
+        if (!active) return
+        setPlan(result.plan)
+        setNotices([result.resyncError, result.completionError].filter((n): n is string => !!n))
+      })
+      .catch((err: unknown) => {
+        if (active) setError(err instanceof Error ? err.message : 'Could not load your plan.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
     return () => {
-      cancelled = true
+      active = false
     }
   }, [])
 
@@ -80,66 +52,31 @@ export function Dashboard() {
     try {
       setSaving(true)
       setError(null)
-      const raceGoalHours = Number(setup.raceGoalHours)
-      const raceGoalMinutes = Number(setup.raceGoalMinutes)
-      if (
-        !Number.isInteger(raceGoalHours)
-        || raceGoalHours < 0
-        || !Number.isInteger(raceGoalMinutes)
-        || raceGoalMinutes < 0
-        || raceGoalMinutes > 59
-      ) {
-        throw new Error('Enter valid race goal hours and minutes')
-      }
-      const raceGoalTimeSec = (raceGoalHours * 60 + raceGoalMinutes) * 60
-      if (raceGoalTimeSec <= 0) throw new Error('Race goal time must be greater than 0')
-
-      const trainingDays = Math.min(
-        MAX_TRAINING_DAYS,
-        Math.max(MIN_TRAINING_DAYS, Number(setup.trainingDaysPerWeek) || MIN_TRAINING_DAYS),
-      )
-      const created = await api.createPlan({
+      const created = await api.createGoal({
         title: setup.title.trim(),
         raceDistanceKm: Number(setup.raceDistanceKm),
-        raceGoalTimeSec,
-        targetDate: setup.targetDate,
-        trainingDaysPerWeek: trainingDays,
+        targetTimeSec: (Number(setup.raceGoalHours) * 60 + Number(setup.raceGoalMinutes)) * 60,
+        raceDate: setup.targetDate,
+        runningDaysPerWeek: Number(setup.runningDaysPerWeek),
       })
       setPlan(created)
+      setNotices([])
       setSetup(emptySetup)
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to create plan'
-      if (message.toLowerCase().includes('active plan already exists')) {
-        try {
-          const { plan: existing } = await api.getCurrentPlan()
-          if (existing) {
-            setPlan(existing)
-            setSetup(emptySetup)
-            setError(null)
-            return
-          }
-        } catch {
-          // fall through
-        }
-      }
-      setError(message)
+      setError(err instanceof Error ? err.message : 'Failed to create plan')
     } finally {
       setSaving(false)
     }
   }
 
   async function handleEndPlan() {
-    if (!plan) return
-    const confirmed = window.confirm(
-      'End this plan? You will need to set up a new plan from scratch. The current plan cannot be edited—only ended.',
-    )
-    if (!confirmed) return
-
+    if (!window.confirm('End this plan? You will need to set up a new plan from scratch.')) return
     try {
       setEnding(true)
       setError(null)
       await api.endPlan()
       setPlan(null)
+      setNotices([])
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to end plan')
     } finally {
@@ -147,14 +84,14 @@ export function Dashboard() {
     }
   }
 
+  const planActive = plan != null && plan.goal.raceDate >= todayStamp()
+
   return (
     <div className="dash">
       <header className="dash__top">
         <div>
           <p className="dash__brand">Adaptive Running Coach</p>
-          <p className="dash__greeting">
-            {athlete ? `Welcome back, ${athlete.name}` : 'Loading your coaching view…'}
-          </p>
+          <p className="dash__greeting">Dashboard</p>
         </div>
         <MainNavigation active="dashboard" />
       </header>
@@ -164,41 +101,49 @@ export function Dashboard() {
           {error}
         </p>
       )}
+      {notices.map((notice) => (
+        <p className="dash__error" role="status" key={notice}>
+          {notice}
+        </p>
+      ))}
 
       <FitnessWidget />
 
       {loading && <p className="dash__loading">Loading your saved plan…</p>}
 
-      {!loading && !plan && (
+      {!loading && plan && (
+        <>
+          <section className="dash__goal" aria-labelledby="goal-heading">
+            <div className="dash__goal-main">
+              <p className="dash__eyebrow">{planActive ? 'Active plan' : 'Past plan'}</p>
+              <h1 id="goal-heading">{plan.goal.title}</h1>
+              <p className="dash__goal-meta">
+                {plan.goal.raceDistanceKm} km · goal {formatDuration(plan.goal.targetTimeSec)} ·{' '}
+                {planActive && `${daysUntil(plan.goal.raceDate)} days out · `}
+                race day {formatDate(plan.goal.raceDate)}
+              </p>
+              <p className="dash__goal-meta">
+                {plan.goal.runningDaysPerWeek} running days · goal pace{' '}
+                {formatPace(plan.targets.targetPaceSecPerKm)}
+              </p>
+            </div>
+            <button
+              className="btn btn--danger"
+              type="button"
+              onClick={() => void handleEndPlan()}
+              disabled={ending}
+            >
+              {ending ? 'Ending…' : 'End plan'}
+            </button>
+          </section>
+          <PlanView plan={plan} />
+        </>
+      )}
+
+      {!loading && !planActive && (
         <section className="dash__setup" aria-labelledby="setup-heading">
           <p className="dash__eyebrow">No active plan</p>
           <h1 id="setup-heading">Set up your training plan</h1>
-          <p className="dash__section-support">
-            Uses your last 3 qualifying runs and fitness profiles to set a starting point, then
-            generates a dated schedule through race day. The plan is fixed after creation: activity
-            validation, recalibration, and automatic adjustments are not enabled in this strategy.
-          </p>
-
-          <div className="setup-requirements" aria-label="Minimum requirements to start a plan">
-            <p className="setup-requirements__title">Minimum requirements</p>
-            <ul>
-              <li>
-                At least <strong>{MIN_TRAINING_DAYS}</strong> training days per week (up to{' '}
-                {MAX_TRAINING_DAYS})
-              </li>
-              <li>
-                At least <strong>3 Garmin runs of 30+ minutes</strong> on record, so we can read your
-                current fitness
-              </li>
-              <li>Race date at least {MIN_LEAD_DAYS_TO_RACE} days from today</li>
-              <li>Race distance at least {MIN_RACE_DISTANCE_KM} km</li>
-              <li>
-                Required distance and pace changes will be shown as planning targets, not guaranteed
-                performance gains
-              </li>
-            </ul>
-          </div>
-
           <form className="setup-form" onSubmit={handleCreatePlan}>
             <label>
               Race / goal title
@@ -215,8 +160,7 @@ export function Dashboard() {
                 Race distance (km)
                 <input
                   type="number"
-                  min={MIN_RACE_DISTANCE_KM}
-                  step={0.1}
+                  step="any"
                   value={setup.raceDistanceKm}
                   onChange={(e) => setSetup((s) => ({ ...s, raceDistanceKm: e.target.value }))}
                   required
@@ -256,89 +200,26 @@ export function Dashboard() {
               Target race date
               <input
                 type="date"
-                min={minRaceDateStr()}
                 value={setup.targetDate}
                 onChange={(e) => setSetup((s) => ({ ...s, targetDate: e.target.value }))}
                 required
               />
             </label>
             <label>
-              Training days per week
+              Running days per week
               <input
                 type="number"
-                min={MIN_TRAINING_DAYS}
-                max={MAX_TRAINING_DAYS}
-                step={1}
-                value={setup.trainingDaysPerWeek}
-                onChange={(e) =>
-                  setSetup((s) => ({
-                    ...s,
-                    trainingDaysPerWeek: Number(e.target.value) || MIN_TRAINING_DAYS,
-                  }))
-                }
+                step="1"
+                value={setup.runningDaysPerWeek}
+                onChange={(e) => setSetup((s) => ({ ...s, runningDaysPerWeek: e.target.value }))}
                 required
               />
             </label>
             <button className="btn btn--primary" type="submit" disabled={saving}>
-              {saving ? 'Assessing fitness…' : 'Start plan'}
+              {saving ? 'Checking your goal…' : 'Start plan'}
             </button>
           </form>
         </section>
-      )}
-
-      {!loading && plan && (
-        <>
-          <section className="dash__goal" aria-labelledby="goal-heading">
-            <div className="dash__goal-main">
-              <p className="dash__eyebrow">
-                Active · race-date strategy · {plan.fitness.readiness}
-              </p>
-              <h1 id="goal-heading">{plan.title}</h1>
-              <p className="dash__goal-meta">
-                {plan.raceDistanceKm} km · goal {formatDuration(plan.raceGoalTimeSec)} ·{' '}
-                {daysUntil(plan.targetDate)} days out · race day {formatDate(plan.targetDate)}
-              </p>
-              <p className="dash__goal-meta">
-                {plan.trainingDaysPerWeek} training days · race goal pace{' '}
-                {formatPace(plan.paceBands.goalSecPerKm)}
-              </p>
-              <div className="pace-bands" aria-label="Training pace bands from recent runs">
-                <div>
-                  <span>Easy (now)</span>
-                  <strong>
-                    {formatPaceBand(plan.paceBands.easy.minSecPerKm, plan.paceBands.easy.maxSecPerKm)}
-                  </strong>
-                </div>
-                <div>
-                  <span>Long (now)</span>
-                  <strong>
-                    {formatPaceBand(plan.paceBands.long.minSecPerKm, plan.paceBands.long.maxSecPerKm)}
-                  </strong>
-                </div>
-                <div>
-                  <span>Quality (now)</span>
-                  <strong>
-                    {formatPaceBand(
-                      plan.paceBands.quality.minSecPerKm,
-                      plan.paceBands.quality.maxSecPerKm,
-                    )}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            <button
-              className="btn btn--danger"
-              type="button"
-              onClick={() => void handleEndPlan()}
-              disabled={ending}
-            >
-              {ending ? 'Ending…' : 'End plan'}
-            </button>
-          </section>
-
-          <InitialTrainingPlanView plan={plan} />
-        </>
       )}
     </div>
   )

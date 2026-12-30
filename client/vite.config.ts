@@ -14,7 +14,7 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
-      '^/api/engine/settings(?:\\?.*)?$': {
+      '^/api/engine/': {
         target: 'http://localhost:8080',
         changeOrigin: true,
       },

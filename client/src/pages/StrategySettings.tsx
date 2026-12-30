@@ -53,7 +53,7 @@ export function StrategySettings() {
       </header>
       <main className="strategy-settings">
         <h1>Training strategies</h1>
-        <p>These are placeholders for the future Spring training engine. They do not change existing plans or the current plan engine.</p>
+        <p>Your choices apply to new plans only. Strategies marked “not implemented” have no training logic yet.</p>
         {error && <p className="dash__error" role="alert">{error}</p>}
         {!settings && !error && <p className="dash__loading">Loading settings…</p>}
         {settings && (

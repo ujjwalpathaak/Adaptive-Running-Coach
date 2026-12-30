@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { PropsWithChildren } from 'react'
 import { api, setAuthExpiredHandler } from './api'
 import { AuthContext } from './authContext'
+import { FITNESS_REFRESHED_KEY } from './components/FitnessWidget'
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [signedIn, setSignedIn] = useState(false)
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signOut = useCallback(async () => {
     try {
       await api.deleteGoogleSession()
+      localStorage.removeItem(FITNESS_REFRESHED_KEY)
       window.google?.accounts.id.disableAutoSelect()
       setSignedIn(false)
       setSessionError(null)

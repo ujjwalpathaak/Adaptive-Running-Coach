@@ -33,8 +33,8 @@ npm run dev
 - API: http://localhost:4000  
 
 Vite proxies `/api/health`, `/api/auth/session`, `/api/garmin/status`, and
-`/api/garmin/connection`, plus the exact `/api/garmin/runs` and
-`/api/engine/settings` paths, to Spring Boot on port 8080. Run details and
+`/api/garmin/connection`, plus the exact `/api/garmin/runs` path and
+`/api/engine/*`, to Spring Boot on port 8080. Run details and
 other `/api` requests use the Express server.
 Start the separate `Running-Coach` project to use those endpoints. Garmin
 connection changes require PostgreSQL, Redis, and the same encryption key as
@@ -45,15 +45,17 @@ Google sign-in runs in Spring Boot: set its `GOOGLE_CLIENT_ID` to the frontend's
 `VITE_GOOGLE_CLIENT_ID` and configure the same `CLIENT_ORIGINS` as Node.js.
 On the Garmin runs page, filter loaded runs by local date and activity type, or
 sort them by date, distance, or pace. Filtering does not trigger another sync.
-The Settings page saves placeholder strategy preferences for the future Spring
-training engine. They do not affect the current Node.js plan engine.
+The dashboard uses the Spring training engine. Its strategies have no training
+logic yet, so fitness profiles and plans cannot be created. The Settings page
+chooses strategies. The Node.js plan endpoints remain but the dashboard no
+longer calls them.
 
 ## Plan rules
 
 - The app opens straight on the dashboard (no landing page).
 - If there is **no active plan**, only the setup form is shown (no activities / weekly plan).
-- Setup asks for race goal (distance + goal time) and training days per week (**min 2**, max 7). Weekly mileage and session times are calculated automatically.
-- Only **one** plan can exist at a time.
+- Setup asks for race distance, goal time, race date, and training days per week. The selected strategy accepts or rejects the goal.
+- Only **one** plan can be active at a time.
 - After creation, the plan is **locked** (sessions cannot be edited).
 - Use **End plan** to clear it, then set up a new plan.
 

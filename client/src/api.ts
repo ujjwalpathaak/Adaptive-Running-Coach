@@ -1,14 +1,13 @@
 import type {
-  Activity,
-  Athlete,
-  CreatePlanInput,
-  FitnessCheckResponse,
-  FitnessWidgetResponse,
+  FitnessProfile,
+  FitnessRefreshResponse,
   GarminConnectionStatus,
   GarminRunDetail,
   GarminRunsResponse,
+  GoalInput,
+  PlanSyncResponse,
+  SavedPlan,
   StrategySettingsResponse,
-  TrainingPlan,
 } from './types'
 
 let onAuthExpired = () => {}
@@ -66,22 +65,14 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ selections }),
     }),
-  getAthlete: () => request<Athlete>('/api/athlete'),
-  getActivities: () => request<Activity[]>('/api/activities'),
-  getFitnessProfile: (refresh = false) =>
-    request<FitnessCheckResponse>(`/api/fitness/profile${refresh ? '?refresh=1' : ''}`),
-  getFitnessWidget: (refresh = false) =>
-    request<FitnessWidgetResponse>(`/api/fitness/widget${refresh ? '?refresh=1' : ''}`),
-  getCurrentPlan: () => request<{ plan: TrainingPlan | null }>('/api/plan/current'),
-  createPlan: (input: CreatePlanInput) =>
-    request<TrainingPlan>('/api/plan', {
-      method: 'POST',
-      body: JSON.stringify(input),
-    }),
-  endPlan: () =>
-    request<{ ended: true; plan: TrainingPlan }>('/api/plan/end', {
-      method: 'POST',
-    }),
+  getFitnessProfile: () =>
+    request<{ profile: FitnessProfile | null }>('/api/engine/fitness-profile'),
+  refreshFitnessProfile: () =>
+    request<FitnessRefreshResponse>('/api/engine/fitness-profile', { method: 'POST' }),
+  createGoal: (input: GoalInput) =>
+    request<SavedPlan>('/api/engine/goals', { method: 'POST', body: JSON.stringify(input) }),
+  syncPlan: () => request<PlanSyncResponse>('/api/engine/plan/sync', { method: 'POST' }),
+  endPlan: () => request<{ ended: true }>('/api/engine/plan/end', { method: 'POST' }),
   getGarminRuns: async () => {
     const res = await authenticatedFetch('/api/garmin/runs')
     const body = (await res.json()) as GarminRunsResponse
