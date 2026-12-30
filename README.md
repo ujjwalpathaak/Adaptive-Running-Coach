@@ -32,7 +32,18 @@ npm run dev
 - Dashboard: http://localhost:5173  
 - API: http://localhost:4000  
 
-Vite proxies `/api` to the Express server.
+Vite proxies `/api/health`, `/api/auth/session`, `/api/garmin/status`, and
+`/api/garmin/connection`, plus the exact `/api/garmin/runs` list path, to Spring
+Boot on port 8080. Run details and other `/api` requests use the Express server.
+Start the separate `Running-Coach` project to use those endpoints. Garmin
+connection changes require PostgreSQL, Redis, and the same encryption key as
+Node.js; see the Spring Boot README for configuration. Spring's Garmin endpoints
+allow all origins for development; Node.js still uses `CLIENT_ORIGINS`. Health
+reports Spring Boot availability only.
+Google sign-in runs in Spring Boot: set its `GOOGLE_CLIENT_ID` to the frontend's
+`VITE_GOOGLE_CLIENT_ID` and configure the same `CLIENT_ORIGINS` as Node.js.
+On the Garmin runs page, filter loaded runs by local date and activity type, or
+sort them by date, distance, or pace. Filtering does not trigger another sync.
 
 ## Plan rules
 
@@ -53,6 +64,7 @@ Vite proxies `/api` to the Express server.
 | `DELETE` | `/api/auth/session` | Revoke the current session |
 | `GET` | `/api/athlete` | Athlete profile summary |
 | `GET` | `/api/activities` | Recent runs |
+| `GET` | `/api/garmin/runs` | List and sync Garmin runs |
 | `GET` | `/api/plan/current` | `{ plan: TrainingPlan \| null }` |
 | `POST` | `/api/plan` | Create the single active plan (409 if one exists) |
 | `POST` | `/api/plan/end` | End the active plan so a new one can be created |

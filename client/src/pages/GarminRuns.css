@@ -86,6 +86,39 @@
   margin-top: 1rem;
 }
 
+.runs__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.runs__filters label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--color-sage);
+  font-size: 0.8rem;
+}
+
+.runs__filters input,
+.runs__filters select {
+  padding: 0.55rem 0.65rem;
+  border: 1px solid rgba(232, 240, 235, 0.25);
+  border-radius: 4px;
+  background: #121a16;
+  color: var(--color-fog);
+  color-scheme: dark;
+  font: inherit;
+}
+
+.runs__filter-status {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--color-mist);
+  font-size: 0.85rem;
+}
+
 .runs__table-wrap {
   margin-top: 1.5rem;
   overflow-x: auto;

@@ -17,6 +17,36 @@ export function GarminRuns() {
   const [error, setError] = useState<string | null>(null)
   const [apiKey, setApiKey] = useState('')
   const [savingKey, setSavingKey] = useState(false)
+  const [startDate, setStartDate] = useState('')
+  const [endDate, setEndDate] = useState('')
+  const [activityType, setActivityType] = useState('')
+  const [sortBy, setSortBy] = useState('newest')
+
+  const activityTypes = [...new Set(runs.map((run) => run.activityType))].sort()
+  const invalidDateRange = Boolean(startDate && endDate && startDate > endDate)
+  const visibleRuns = runs.filter((run) => {
+    const date = new Date(run.startTime)
+    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    return !invalidDateRange &&
+      (!startDate || day >= startDate) &&
+      (!endDate || day <= endDate) &&
+      (!activityType || run.activityType === activityType)
+  }).sort((a, b) => {
+    switch (sortBy) {
+      case 'oldest': return Date.parse(a.startTime) - Date.parse(b.startTime)
+      case 'longest': return b.distanceKm - a.distanceKm
+      case 'shortest': return a.distanceKm - b.distanceKm
+      case 'fastest':
+      case 'slowest': {
+        if (a.avgPaceSecPerKm == null) return b.avgPaceSecPerKm == null ? 0 : 1
+        if (b.avgPaceSecPerKm == null) return -1
+        return sortBy === 'fastest'
+          ? a.avgPaceSecPerKm - b.avgPaceSecPerKm
+          : b.avgPaceSecPerKm - a.avgPaceSecPerKm
+      }
+      default: return Date.parse(b.startTime) - Date.parse(a.startTime)
+    }
+  })
 
   async function loadRuns() {
     try {
@@ -134,6 +164,54 @@ export function GarminRuns() {
         )}
 
         {!loading && runs.length > 0 && (
+          <div className="runs__filters" role="group" aria-label="Filter and sort runs">
+            <label>
+              From
+              <input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} />
+            </label>
+            <label>
+              To
+              <input type="date" value={endDate} onChange={(event) => setEndDate(event.target.value)} />
+            </label>
+            <label>
+              Activity type
+              <select value={activityType} onChange={(event) => setActivityType(event.target.value)}>
+                <option value="">All types</option>
+                {activityTypes.map((type) => <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}
+              </select>
+            </label>
+            <label>
+              Sort by
+              <select value={sortBy} onChange={(event) => setSortBy(event.target.value)}>
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="longest">Longest distance</option>
+                <option value="shortest">Shortest distance</option>
+                <option value="fastest">Fastest pace</option>
+                <option value="slowest">Slowest pace</option>
+              </select>
+            </label>
+            <button type="button" className="auth-signout" onClick={() => {
+              setStartDate('')
+              setEndDate('')
+              setActivityType('')
+              setSortBy('newest')
+            }}>
+              Reset
+            </button>
+            <p className="runs__filter-status" aria-live="polite">
+              {invalidDateRange
+                ? 'From date must be on or before To date.'
+                : `${visibleRuns.length} of ${runs.length} runs`}
+            </p>
+          </div>
+        )}
+
+        {!loading && runs.length > 0 && visibleRuns.length === 0 && !invalidDateRange && (
+          <p className="dash__section-support">No runs match these filters.</p>
+        )}
+
+        {!loading && visibleRuns.length > 0 && (
           <div className="runs__table-wrap">
             <table className="runs__table">
               <thead>
@@ -148,7 +226,7 @@ export function GarminRuns() {
                 </tr>
               </thead>
               <tbody>
-                {runs.map((run) => (
+                {visibleRuns.map((run) => (
                   <tr
                     key={run.id}
                     onClick={() => navigate(`/runs/${run.id}`)}

@@ -194,11 +194,7 @@ export interface GarminRunsResponse {
 }
 
 export interface GarminConnectionStatus {
-  configured: boolean
-  connectedAt: string | null
-  program: 'personal'
-  cache: 'redis' | 'memory'
-  docs: string
+  connected: boolean
 }
 
 export interface GarminLap {
