@@ -33,8 +33,9 @@ npm run dev
 - API: http://localhost:4000  
 
 Vite proxies `/api/health`, `/api/auth/session`, `/api/garmin/status`, and
-`/api/garmin/connection`, plus the exact `/api/garmin/runs` list path, to Spring
-Boot on port 8080. Run details and other `/api` requests use the Express server.
+`/api/garmin/connection`, plus the exact `/api/garmin/runs` and
+`/api/engine/settings` paths, to Spring Boot on port 8080. Run details and
+other `/api` requests use the Express server.
 Start the separate `Running-Coach` project to use those endpoints. Garmin
 connection changes require PostgreSQL, Redis, and the same encryption key as
 Node.js; see the Spring Boot README for configuration. Spring's Garmin endpoints
@@ -44,6 +45,8 @@ Google sign-in runs in Spring Boot: set its `GOOGLE_CLIENT_ID` to the frontend's
 `VITE_GOOGLE_CLIENT_ID` and configure the same `CLIENT_ORIGINS` as Node.js.
 On the Garmin runs page, filter loaded runs by local date and activity type, or
 sort them by date, distance, or pace. Filtering does not trigger another sync.
+The Settings page saves placeholder strategy preferences for the future Spring
+training engine. They do not affect the current Node.js plan engine.
 
 ## Plan rules
 

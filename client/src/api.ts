@@ -7,6 +7,7 @@ import type {
   GarminConnectionStatus,
   GarminRunDetail,
   GarminRunsResponse,
+  StrategySettingsResponse,
   TrainingPlan,
 } from './types'
 
@@ -59,6 +60,12 @@ export const api = {
   },
   deleteGoogleSession: () =>
     request<{ signedOut: true }>('/api/auth/session', { method: 'DELETE' }),
+  getStrategySettings: () => request<StrategySettingsResponse>('/api/engine/settings'),
+  saveStrategySettings: (selections: Record<string, string>) =>
+    request<StrategySettingsResponse>('/api/engine/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ selections }),
+    }),
   getAthlete: () => request<Athlete>('/api/athlete'),
   getActivities: () => request<Activity[]>('/api/activities'),
   getFitnessProfile: (refresh = false) =>

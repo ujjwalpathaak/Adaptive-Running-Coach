@@ -14,6 +14,10 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
+      '^/api/engine/settings(?:\\?.*)?$': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
       '^/api/garmin/status(?:\\?.*)?$': {
         target: 'http://localhost:8080',
         changeOrigin: true,

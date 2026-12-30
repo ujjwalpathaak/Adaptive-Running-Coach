@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { SignOutButton } from '../GoogleSignIn'
 
-type ActivePage = 'dashboard' | 'runs' | 'engine'
+type ActivePage = 'dashboard' | 'runs' | 'engine' | 'settings'
 
 interface Props {
   active?: ActivePage
@@ -15,6 +15,9 @@ export function MainNavigation({ active }: Props) {
       </Link>
       <Link to="/runs" aria-current={active === 'runs' ? 'page' : undefined}>
         Garmin runs
+      </Link>
+      <Link to="/settings" aria-current={active === 'settings' ? 'page' : undefined}>
+        Settings
       </Link>
       <SignOutButton />
     </nav>

@@ -184,6 +184,15 @@ export interface GarminRunRow {
   activityType: string
 }
 
+export interface StrategySettingsResponse {
+  stages: {
+    id: string
+    name: string
+    selected: string
+    options: { id: string; name: string; implemented: boolean }[]
+  }[]
+}
+
 export interface GarminRunsResponse {
   configured: boolean
   source?: string
