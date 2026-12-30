@@ -133,7 +133,7 @@ export function GarminRunDetailPage() {
           <>
             <h1 id="run-detail-heading">{detail.name}</h1>
             <p className="dash__section-support">
-              {[detail.locationName, detail.startTimeLocal, detail.activityType]
+              {[detail.locationName, detail.startTimeGmt && `${detail.startTimeGmt} UTC`, detail.activityType]
                 .filter(Boolean)
                 .join(' · ')}
             </p>

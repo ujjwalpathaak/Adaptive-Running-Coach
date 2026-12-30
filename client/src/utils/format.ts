@@ -19,15 +19,12 @@ export function formatDate(iso: string): string {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
+    timeZone: 'UTC',
   })
 }
 
 export function daysUntil(isoDate: string): number {
-  const target = new Date(isoDate)
-  const now = new Date()
-  target.setHours(0, 0, 0, 0)
-  now.setHours(0, 0, 0, 0)
-  return Math.ceil((target.getTime() - now.getTime()) / (1000 * 60 * 60 * 24))
+  return (Date.parse(isoDate.slice(0, 10)) - Date.parse(todayStamp())) / (1000 * 60 * 60 * 24)
 }
 
 /** Parse `HH:MM` or `H:MM:SS` into seconds. */
@@ -43,11 +40,7 @@ export function formatPaceBand(minSecPerKm: number, maxSecPerKm: number): string
   return `${formatPace(minSecPerKm).replace('/km', '')}–${formatPace(maxSecPerKm)}`
 }
 
-/** Local calendar stamp YYYY-MM-DD for pinning “today” on the week board. */
+/** Today's UTC date as YYYY-MM-DD. */
 export function todayStamp(): string {
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const day = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${day}`
+  return new Date().toISOString().slice(0, 10)
 }

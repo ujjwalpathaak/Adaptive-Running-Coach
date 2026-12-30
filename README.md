@@ -43,7 +43,7 @@ allow all origins for development; Node.js still uses `CLIENT_ORIGINS`. Health
 reports Spring Boot availability only.
 Google sign-in runs in Spring Boot: set its `GOOGLE_CLIENT_ID` to the frontend's
 `VITE_GOOGLE_CLIENT_ID` and configure the same `CLIENT_ORIGINS` as Node.js.
-On the Garmin runs page, filter loaded runs by local date and activity type, or
+On the Garmin runs page, filter loaded runs by UTC date and activity type, or
 sort them by date, distance, or pace. Filtering does not trigger another sync.
 The dashboard uses the Spring training engine. Its strategies have no training
 logic yet, so fitness profiles and plans cannot be created. The Settings page

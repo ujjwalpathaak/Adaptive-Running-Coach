@@ -25,8 +25,7 @@ export function GarminRuns() {
   const activityTypes = [...new Set(runs.map((run) => run.activityType))].sort()
   const invalidDateRange = Boolean(startDate && endDate && startDate > endDate)
   const visibleRuns = runs.filter((run) => {
-    const date = new Date(run.startTime)
-    const day = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+    const day = new Date(run.startTime).toISOString().slice(0, 10)
     return !invalidDateRange &&
       (!startDate || day >= startDate) &&
       (!endDate || day <= endDate) &&
