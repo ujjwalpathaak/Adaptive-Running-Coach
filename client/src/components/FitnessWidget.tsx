@@ -6,7 +6,7 @@ import './FitnessWidget.css'
 
 export const FITNESS_REFRESHED_KEY = 'fitnessProfileRefreshedOn'
 
-export function FitnessWidget() {
+export function FitnessWidget({ onRefresh }: { onRefresh: () => void }) {
   const [profile, setProfile] = useState<FitnessProfile | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [updating, setUpdating] = useState(true)
@@ -27,6 +27,7 @@ export function FitnessWidget() {
     setMessage(null)
     try {
       show(await api.refreshFitnessProfile())
+      onRefresh()
     } catch (err) {
       fail(err)
     } finally {
@@ -43,7 +44,10 @@ export function FitnessWidget() {
         setProfile(saved.profile)
         if (localStorage.getItem(FITNESS_REFRESHED_KEY) === todayStamp()) return
         const result = await api.refreshFitnessProfile()
-        if (active) show(result)
+        if (active) {
+          show(result)
+          onRefresh()
+        }
       } catch (err) {
         if (active) fail(err)
       } finally {
@@ -54,7 +58,7 @@ export function FitnessWidget() {
     return () => {
       active = false
     }
-  }, [])
+  }, [onRefresh])
 
   return (
     <section className="fitness-widget" aria-labelledby="fitness-widget-heading">

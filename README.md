@@ -61,7 +61,9 @@ longer calls them.
 - After creation, the plan is **locked** (sessions cannot be edited).
 - Weekly resync compares the previous week's recorded and planned distance, updates future sessions, and shows its change history.
 - Weekly tables suggest same-day Garmin matches and show other recorded runs separately; suggestions do not confirm workout completion.
+- Refreshing the fitness profile also updates the weekly recorded-run view.
 - From race eve in UTC, the dashboard saves a one-time comparison of the starting and current fitness profiles. Both use all stored runs.
+- The completion comparison excludes runs starting on race day or later in UTC.
 - Use **End plan** to clear it, then set up a new plan.
 
 ## API

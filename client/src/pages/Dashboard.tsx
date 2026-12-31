@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { api } from '../api'
 import { FitnessWidget } from '../components/FitnessWidget'
@@ -25,6 +25,7 @@ export function Dashboard() {
   const [history, setHistory] = useState<ResyncHistory[]>([])
   const [runs, setRuns] = useState<GarminRunRow[] | null>(null)
   const [runNotice, setRunNotice] = useState<string | null>(null)
+  const [runsVersion, setRunsVersion] = useState(0)
   const [saving, setSaving] = useState(false)
   const [ending, setEnding] = useState(false)
   const [setup, setSetup] = useState(emptySetup)
@@ -62,6 +63,7 @@ export function Dashboard() {
   }, [])
 
   const planId = plan?.id
+  const refreshRuns = useCallback(() => setRunsVersion((version) => version + 1), [])
   useEffect(() => {
     if (!planId) return
     let active = true
@@ -80,7 +82,7 @@ export function Dashboard() {
         if (active) setRunNotice(err instanceof Error ? err.message : 'Could not load Garmin runs.')
       })
     return () => { active = false }
-  }, [planId])
+  }, [planId, runsVersion])
 
   async function handleAssessGoal(e: FormEvent) {
     e.preventDefault()
@@ -158,7 +160,7 @@ export function Dashboard() {
         </p>
       ))}
 
-      <FitnessWidget />
+      <FitnessWidget onRefresh={refreshRuns} />
 
       {loading && <p className="dash__loading">Loading your saved plan…</p>}
 
