@@ -69,7 +69,7 @@ export const api = {
       body: JSON.stringify({ selections }),
     }),
   getFitnessProfile: () =>
-    request<{ profile: FitnessProfile | null }>('/api/engine/fitness-profile'),
+    request<{ profile: FitnessProfile | null; lastSuccessfulRefreshDate: string | null }>('/api/engine/fitness-profile'),
   refreshFitnessProfile: () =>
     request<FitnessRefreshResponse>('/api/engine/fitness-profile', { method: 'POST' }),
   assessGoal: (input: GoalInput) =>

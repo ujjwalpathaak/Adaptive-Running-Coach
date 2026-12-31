@@ -4,8 +4,6 @@ import type { FitnessProfile, FitnessRefreshResponse } from '../types'
 import { formatDuration, formatPace, todayStamp } from '../utils/format'
 import './FitnessWidget.css'
 
-export const FITNESS_REFRESHED_KEY = 'fitnessProfileRefreshedOn'
-
 export function FitnessWidget({ onRefresh }: { onRefresh: () => void }) {
   const [profile, setProfile] = useState<FitnessProfile | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -14,8 +12,6 @@ export function FitnessWidget({ onRefresh }: { onRefresh: () => void }) {
   function show(result: FitnessRefreshResponse) {
     setProfile(result.profile)
     setMessage(result.syncError)
-    // A failed Garmin sync stays unmarked so the next load tries again.
-    if (!result.syncError) localStorage.setItem(FITNESS_REFRESHED_KEY, todayStamp())
   }
 
   function fail(err: unknown) {
@@ -42,7 +38,7 @@ export function FitnessWidget({ onRefresh }: { onRefresh: () => void }) {
         const saved = await api.getFitnessProfile()
         if (!active) return
         setProfile(saved.profile)
-        if (localStorage.getItem(FITNESS_REFRESHED_KEY) === todayStamp()) return
+        if (saved.profile && saved.lastSuccessfulRefreshDate === todayStamp()) return
         const result = await api.refreshFitnessProfile()
         if (active) {
           show(result)
