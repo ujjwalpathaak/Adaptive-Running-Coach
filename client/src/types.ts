@@ -1,21 +1,20 @@
+export interface EffortTiming {
+  timeSec: number
+  paceSecPerKm: number
+  avgHr: number | null
+}
+
 export interface FitnessProfile {
-  currentPaceSecPerKm: number
-  longestRunKm: number
-  typicalSessionKm: number
-  raceTimings: {
+  distances: {
     label: string
     distanceKm: number
-    statistic: 'MEDIAN' | 'BEST'
-    timeSec: number
-    paceSecPerKm: number
-    avgHr: number | null
+    best: EffortTiming | null
+    median: EffortTiming | null
   }[]
-  sourceRunIds: string[]
 }
 
 export interface FitnessRefreshResponse {
-  profile: FitnessProfile | null
-  error: string | null
+  profile: FitnessProfile
   syncError: string | null
 }
 
@@ -45,7 +44,7 @@ export interface PlanSchedule {
 
 export interface CompletionReport {
   startingProfile: FitnessProfile
-  currentProfile: FitnessProfile | null
+  currentProfile: FitnessProfile
   assessment: {
     summary: string
     improvements: {

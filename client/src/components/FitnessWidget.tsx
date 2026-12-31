@@ -13,7 +13,7 @@ export function FitnessWidget() {
 
   function show(result: FitnessRefreshResponse) {
     setProfile(result.profile)
-    setMessage(result.error ?? result.syncError)
+    setMessage(result.syncError)
     // A failed Garmin sync stays unmarked so the next load tries again.
     if (!result.syncError) localStorage.setItem(FITNESS_REFRESHED_KEY, todayStamp())
   }
@@ -84,15 +84,20 @@ export function FitnessWidget() {
               </tr>
             </thead>
             <tbody>
-              {profile.raceTimings.map((timing) => (
-                <tr key={`${timing.label}-${timing.statistic}`}>
-                  <th scope="row">{timing.label}</th>
-                  <td>{timing.statistic === 'BEST' ? 'Best' : 'Median'}</td>
-                  <td>{formatDuration(timing.timeSec)}</td>
-                  <td>{formatPace(timing.paceSecPerKm)}</td>
-                  <td>{timing.avgHr == null ? '—' : `${timing.avgHr} bpm`}</td>
-                </tr>
-              ))}
+              {profile.distances.flatMap((distance) =>
+                (['best', 'median'] as const).map((statistic) => {
+                  const timing = distance[statistic]
+                  return (
+                    <tr key={`${distance.label}-${statistic}`}>
+                      <th scope="row">{distance.label}</th>
+                      <td>{statistic === 'best' ? 'Best' : 'Median'}</td>
+                      <td>{timing ? formatDuration(timing.timeSec) : '—'}</td>
+                      <td>{timing ? formatPace(timing.paceSecPerKm) : '—'}</td>
+                      <td>{timing?.avgHr == null ? '—' : `${timing.avgHr} bpm`}</td>
+                    </tr>
+                  )
+                }),
+              )}
             </tbody>
           </table>
         </div>

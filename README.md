@@ -45,8 +45,9 @@ Google sign-in runs in Spring Boot: set its `GOOGLE_CLIENT_ID` to the frontend's
 `VITE_GOOGLE_CLIENT_ID` and configure the same `CLIENT_ORIGINS` as Node.js.
 On the Garmin runs page, filter loaded runs by UTC date and activity type, or
 sort them by date, distance, or pace. Filtering does not trigger another sync.
-The dashboard uses the Spring training engine. Its strategies have no training
-logic yet, so fitness profiles and plans cannot be created. The Settings page
+The dashboard uses the Spring training engine. It shows best and median 5K, 10K,
+15K, 21K, and 42K efforts from stored runs. Its strategies have no training
+logic yet, so plans cannot be created. The Settings page
 chooses strategies. The Node.js plan endpoints remain but the dashboard no
 longer calls them.
 
