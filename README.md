@@ -51,6 +51,20 @@ before creating a plan with the Progressive Distance and Pace strategy. The
 Settings page chooses strategies. The Node.js plan endpoints remain but the dashboard no
 longer calls them.
 
+## AI coach
+
+Open **AI coach** in the navigation and connect your own Gemini API key. The
+Spring backend requires a separate `GEMINI_KEY_ENCRYPTION_KEY`; see its README
+for configuration. You can ask about saved plans, goals and runs, or use the
+workout, resync and run shortcuts for a focused explanation.
+
+The coach is read-only and uses stored data without triggering a sync. With your
+consent, your question and relevant training data, potentially including heart
+rate, are sent to Google Gemini; usage may incur charges. The app does not save
+chat history, although up to six recent messages (limited to 3,000 characters
+each) are sent with follow-up questions.
+Answers may be inaccurate and are not medical advice.
+
 ## Plan rules
 
 - The app opens straight on the dashboard (no landing page).
@@ -77,6 +91,8 @@ longer calls them.
 | `GET` | `/api/athlete` | Athlete profile summary |
 | `GET` | `/api/activities` | Recent runs |
 | `GET` | `/api/garmin/runs` | List and sync Garmin runs |
+| `GET`, `PUT`, `DELETE` | `/api/engine/ai/connection` | Read status, verify/save, or remove a Gemini key |
+| `POST` | `/api/engine/ai/chat` | Ask a read-only question using stored training data |
 | `GET` | `/api/plan/current` | `{ plan: TrainingPlan \| null }` |
 | `POST` | `/api/plan` | Create the single active plan (409 if one exists) |
 | `POST` | `/api/plan/end` | End the active plan so a new one can be created |

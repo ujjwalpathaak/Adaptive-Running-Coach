@@ -64,7 +64,7 @@ function Assessment({ report }: { report: CompletionReport }) {
   )
 }
 
-function Resyncs({ history }: { history: ResyncHistory[] }) {
+function Resyncs({ history, planId }: { history: ResyncHistory[]; planId: string }) {
   if (history.length === 0) return null
   return (
     <section className="fitness-widget" aria-labelledby="resync-heading">
@@ -87,6 +87,9 @@ function Resyncs({ history }: { history: ResyncHistory[] }) {
               ))}
             </ul>
           )}
+          <p><Link to={`/coach?${new URLSearchParams({ type: 'resync', reference: entry.weekStart, planId })}`}>
+            Explain this resync
+          </Link></p>
         </details>
       ))}
     </section>
@@ -114,7 +117,7 @@ export function PlanView({ plan, runs, runNotice, history }: {
   return (
     <>
       {plan.completion && <Assessment report={plan.completion} />}
-      <Resyncs history={history} />
+      <Resyncs history={history} planId={plan.id} />
       <p className="fitness-widget__message">
         Runs are matched by UTC date only when there is one planned run and one recorded run that day.
         Matches are suggestions, not confirmed completions.
@@ -166,7 +169,12 @@ export function PlanView({ plan, runs, runNotice, history }: {
                             ? '—'
                             : formatPace(session.targetPaceSecPerKm)}
                         </td>
-                        <td>{session.description}</td>
+                        <td>
+                          {session.description}{' '}
+                          <Link to={`/coach?${new URLSearchParams({ type: 'workout', reference: session.date, planId: plan.id })}`}>
+                            Explain workout
+                          </Link>
+                        </td>
                         <td>{match ? <><span>Suggested: </span><RunLink run={match} /></> : '—'}</td>
                       </tr>
                     )

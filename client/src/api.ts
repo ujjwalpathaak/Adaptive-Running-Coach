@@ -1,4 +1,6 @@
 import type {
+  AiChatRequest,
+  AiChatResponse,
   FitnessProfile,
   FitnessRefreshResponse,
   GarminConnectionStatus,
@@ -85,6 +87,19 @@ export const api = {
     return body
   },
   getGarminStatus: () => request<GarminConnectionStatus>('/api/garmin/status'),
+  getAiConnection: () => request<{ connected: boolean }>('/api/engine/ai/connection'),
+  connectAi: (apiKey: string) =>
+    request<{ connected: boolean }>('/api/engine/ai/connection', {
+      method: 'PUT',
+      body: JSON.stringify({ apiKey }),
+    }),
+  disconnectAi: () =>
+    request<{ disconnected: boolean }>('/api/engine/ai/connection', { method: 'DELETE' }),
+  askAi: (input: AiChatRequest) =>
+    request<AiChatResponse>('/api/engine/ai/chat', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
   connectGarmin: (apiKey: string) =>
     request<{ connected: true; connectedAt: string }>('/api/garmin/connection', {
       method: 'PUT',

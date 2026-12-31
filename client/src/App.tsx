@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './AuthProvider'
 import { useAuth } from './authContext'
 import { GoogleSignIn } from './GoogleSignIn'
@@ -6,6 +6,7 @@ import { Dashboard } from './pages/Dashboard'
 import { GarminRunDetailPage } from './pages/GarminRunDetail'
 import { GarminRuns } from './pages/GarminRuns'
 import { StrategySettings } from './pages/StrategySettings'
+import { AiCoach } from './pages/AiCoach'
 
 export default function App() {
   return (
@@ -34,8 +35,14 @@ function AuthenticatedApp() {
         <Route path="/runs" element={<GarminRuns />} />
         <Route path="/runs/:id" element={<GarminRunDetailPage />} />
         <Route path="/settings" element={<StrategySettings />} />
+        <Route path="/coach" element={<AiCoachRoute />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
   )
+}
+
+function AiCoachRoute() {
+  const { search } = useLocation()
+  return <AiCoach key={search} />
 }

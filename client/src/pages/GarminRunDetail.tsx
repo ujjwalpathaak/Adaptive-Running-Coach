@@ -132,6 +132,9 @@ export function GarminRunDetailPage() {
         {detail && !loading && (
           <>
             <h1 id="run-detail-heading">{detail.name}</h1>
+            {id && <p><Link to={`/coach?${new URLSearchParams({ type: 'run', reference: id })}`}>
+              Analyze this run
+            </Link></p>}
             <p className="dash__section-support">
               {[detail.locationName, detail.startTimeGmt && `${detail.startTimeGmt} UTC`, detail.activityType]
                 .filter(Boolean)

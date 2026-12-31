@@ -139,6 +139,22 @@ export interface GarminConnectionStatus {
   connected: boolean
 }
 
+export interface AiChatRequest {
+  question: string
+  type: 'general' | 'workout' | 'resync' | 'run'
+  reference?: string
+  planId?: string
+  startDate?: string
+  endDate?: string
+  consent: boolean
+  history: { role: 'user' | 'assistant'; text: string }[]
+}
+
+export interface AiChatResponse {
+  answer: string
+  sources: string[]
+}
+
 export interface GarminLap {
   index: number
   distanceKm: number
