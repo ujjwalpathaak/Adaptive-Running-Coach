@@ -5,6 +5,7 @@ import type {
   GarminRunDetail,
   GarminRunsResponse,
   GoalInput,
+  GoalAssessment,
   PlanSyncResponse,
   SavedPlan,
   StrategySettingsResponse,
@@ -69,6 +70,8 @@ export const api = {
     request<{ profile: FitnessProfile | null }>('/api/engine/fitness-profile'),
   refreshFitnessProfile: () =>
     request<FitnessRefreshResponse>('/api/engine/fitness-profile', { method: 'POST' }),
+  assessGoal: (input: GoalInput) =>
+    request<GoalAssessment>('/api/engine/goals/assessment', { method: 'POST', body: JSON.stringify(input) }),
   createGoal: (input: GoalInput) =>
     request<SavedPlan>('/api/engine/goals', { method: 'POST', body: JSON.stringify(input) }),
   syncPlan: () => request<PlanSyncResponse>('/api/engine/plan/sync', { method: 'POST' }),

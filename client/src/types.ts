@@ -26,6 +26,19 @@ export interface GoalInput {
   runningDaysPerWeek: number
 }
 
+export interface GoalAssessment {
+  feasibility: {
+    level: 'ALREADY_MET' | 'WITHIN_BENCHMARK' | 'AMBITIOUS'
+    requiredWeeklyImprovementPercent: number
+    benchmarkWeeklyImprovementPercent: number
+    estimatedCurrentTimeSec: number
+    baselineLabel: string
+    baselineDistanceKm: number
+    baselineTimeSec: number
+    estimated: boolean
+  }
+}
+
 export interface PlanSchedule {
   weeks: {
     number: number
@@ -51,8 +64,8 @@ export interface CompletionReport {
       label: string
       distanceKm: number
       statistic: 'MEDIAN' | 'BEST'
-      startTimeSec: number
-      currentTimeSec: number
+      startTimeSec: number | null
+      currentTimeSec: number | null
     }[]
   }
 }
@@ -76,6 +89,21 @@ export interface PlanSyncResponse {
   plan: SavedPlan | null
   resyncError: string | null
   completionError: string | null
+  resyncHistory: ResyncHistory[]
+}
+
+export interface ResyncHistory {
+  weekStart: string
+  createdAt: string
+  plannedDistanceKm: number | null
+  actualDistanceKm: number | null
+  reductionPercent: number | null
+  changes: {
+    date: string
+    previousDistanceKm: number | null
+    newDistanceKm: number | null
+    reason: string
+  }[]
 }
 
 export interface GarminRunRow {

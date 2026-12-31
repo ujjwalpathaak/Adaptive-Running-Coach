@@ -46,18 +46,22 @@ Google sign-in runs in Spring Boot: set its `GOOGLE_CLIENT_ID` to the frontend's
 On the Garmin runs page, filter loaded runs by UTC date and activity type, or
 sort them by date, distance, or pace. Filtering does not trigger another sync.
 The dashboard uses the Spring training engine. It shows best and median 5K, 10K,
-15K, 21K, and 42K efforts from stored runs. Its strategies have no training
-logic yet, so plans cannot be created. The Settings page
-chooses strategies. The Node.js plan endpoints remain but the dashboard no
+15K, 21K, and 42K efforts from stored runs. Goal feasibility can be previewed
+before creating a plan with the Progressive Distance and Pace strategy. The
+Settings page chooses strategies. The Node.js plan endpoints remain but the dashboard no
 longer calls them.
 
 ## Plan rules
 
 - The app opens straight on the dashboard (no landing page).
 - If there is **no active plan**, only the setup form is shown (no activities / weekly plan).
-- Setup asks for race distance, goal time, race date, and training days per week. The selected strategy accepts or rejects the goal.
+- Setup previews goal feasibility before plan creation. A valid ambitious goal is not rejected.
+- Plan creation needs at least one synced run from the previous 28 days.
 - Only **one** plan can be active at a time.
 - After creation, the plan is **locked** (sessions cannot be edited).
+- Weekly resync compares the previous week's recorded and planned distance, updates future sessions, and shows its change history.
+- Weekly tables suggest same-day Garmin matches and show other recorded runs separately; suggestions do not confirm workout completion.
+- From race eve in UTC, the dashboard saves a one-time comparison of the starting and current fitness profiles. Both use all stored runs.
 - Use **End plan** to clear it, then set up a new plan.
 
 ## API
