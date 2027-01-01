@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api'
 import type { FitnessProfile, FitnessRefreshResponse } from '../types'
-import { formatDuration, formatPace, todayStamp } from '../utils/format'
+import { formatDuration, formatPace } from '../utils/format'
 import './FitnessWidget.css'
 
 export function FitnessWidget({ onRefresh }: { onRefresh: () => void }) {
@@ -38,7 +38,7 @@ export function FitnessWidget({ onRefresh }: { onRefresh: () => void }) {
         const saved = await api.getFitnessProfile()
         if (!active) return
         setProfile(saved.profile)
-        if (saved.profile && saved.lastSuccessfulRefreshDate === todayStamp()) return
+        if (saved.profile && saved.refreshDue === false) return
         const result = await api.refreshFitnessProfile()
         if (active) {
           show(result)
